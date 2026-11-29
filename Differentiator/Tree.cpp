@@ -1160,4 +1160,24 @@ ERROR_STATUSES NodeCopy(Node** ptrNode, Node* node) {
     return OK;
 }
 
+ERROR_STATUSES NodeReplace(Node** dest, Node* src) {
+    ASSERT(dest != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(src  != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    src->parent = (*dest)->parent;
+
+    *dest = src;
+
+    return OK;
+}
+
+ERROR_STATUSES SwapChildren(Node** ptrNode) {
+    Node* node = *ptrNode;
+
+    Node* buffer = node->left;
+    node->left   = node->right;   
+    node->right  = buffer;
+
+    return OK;
+}
 

@@ -76,6 +76,8 @@ enum ERROR_STATUSES {
     STRING_TO_DOUBLE_ERROR               = 65,
     UNKNOWN_NODE_TYPE                    = 66,
     UNKNOWN_OP_TYPE                      = 67,
+    UNKNOWN_BINARY_OP                    = 68,
+    MATH_DOMAIN_ERROR                    = 69,                     
 };
 
 EXTERN const char* GetErrorString(ERROR_STATUSES errorStatus);

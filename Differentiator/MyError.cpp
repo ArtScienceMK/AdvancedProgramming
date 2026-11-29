@@ -200,6 +200,12 @@ const char* GetErrorString(ERROR_STATUSES errorStatus) {
         case UNKNOWN_OP_TYPE:
             return "An unknown operation type of node!\n";
 
+        case UNKNOWN_BINARY_OP:
+            return "Cannot handle such binary operation!\n";
+        
+        case MATH_DOMAIN_ERROR:
+            return "Called math function with variable value, which is out of the function domain!\n";
+
         default:
             return "Unknown error status!\n";
     }

@@ -26,6 +26,9 @@
 #define CHECK_DIFF ASSERT(DiffErrorStatus == OK, GetErrorString(DiffErrorStatus),\
                           DiffErrorStatus)
 
+#define NODE_COPY(dest, src) NodeCopyErrorStatus = NodeCopy(dest, src);\
+                   CHECK_COPY
+
 #define CONST(node, value, parent) (NodeCreateErrorStatus = NodeCreate(&node, CONST, EMPTY_OP, value, NULL, NULL, NULL, parent));\
                    CHECK_CREATE
 
@@ -81,7 +84,9 @@
 
 #include "Tree.h"
 
-const double e = exp(1);
+const double e   = exp(1);
+
+const double eps = 1e-5;
 
 ERROR_STATUSES Diff(        Node* node, Node** ptrRes);
 
@@ -111,6 +116,9 @@ ERROR_STATUSES DiffSh(      Node* node, Node** ptrRes);
 ERROR_STATUSES DiffCh(      Node* node, Node** ptrRes);
 ERROR_STATUSES DiffTh(      Node* node, Node** ptrRes);
 
+ERROR_STATUSES FoldConst(   Node** ptrNode);
+
+bool IsEqual(double val1, double val2);
 
 int main() {
     Tree tree = {};
@@ -122,6 +130,12 @@ int main() {
 
     Diff(tree.root, &(diffTree.root));
 
+    TreeVizDump(&diffTree); 
+
+    ERROR_STATUSES FoldConstErrorStatus = FoldConst(&diffTree.root);
+    
+    ASSERT(FoldConstErrorStatus == OK, GetErrorString(FoldConstErrorStatus), 
+           FoldConstErrorStatus);
     // fprintf(stderr, "diffTree.root: %p\n", diffTree.root);
 
     TreeVizDump(&diffTree); 
@@ -1455,4 +1469,110 @@ ERROR_STATUSES DiffTh(Node* node, Node** ptrRes) {
     fprintf(stderr, "(Diff): res: %p\n", curNode);
 
     return OK;
+}
+
+ERROR_STATUSES FoldConst(Node** ptrNode) {
+    ASSERT(ptrNode != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    Node* node = *ptrNode;
+    
+    if (node == NULL) {
+        return OK;
+    }
+
+    fprintf(stderr, "(FoldConst): started in ptrNode: %p, node has type: %c, op type: %c, value: %lf, varName: <%s>, left: %p, right: %p\n",
+                     ptrNode, node->nodeType, node->opType, node->value, node->varName, node->left, node->right);
+
+    ERROR_STATUSES FoldConstErrorStatus = OK;
+
+    FoldConstErrorStatus = FoldConst(&node->left);
+    
+    ASSERT(FoldConstErrorStatus == OK, GetErrorString(FoldConstErrorStatus), 
+            FoldConstErrorStatus);
+    
+    FoldConstErrorStatus = FoldConst(&node->right);
+
+    ASSERT(FoldConstErrorStatus == OK, GetErrorString(FoldConstErrorStatus),
+            FoldConstErrorStatus);
+
+    Node* curNode = NULL;
+    
+    ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK;
+
+    bool wasSwapped = false;
+
+    if (node->nodeType == OP) {
+        if (node->left  &&  node->left->nodeType == CONST &&
+            node->right && node->right->nodeType == CONST) {
+            switch (node->opType) {
+                case OP_ADD: CONST(curNode, node->left->value + node->right->value, node->parent); break;
+                case OP_SUB: CONST(curNode, node->left->value - node->right->value, node->parent); break;
+
+                case OP_MUL: CONST(curNode, node->left->value * node->right->value, node->parent); break;
+                case OP_DIV: CONST(curNode, node->left->value / node->right->value, node->parent); break;
+
+                case OP_POW: CONST(curNode, pow(node->left->value, node->right->value), node->parent); break;
+                case OP_LOG: CONST(curNode, log(node->right->value) / log(node->left->value), node->parent); break;
+
+                default:
+                    return UNKNOWN_BINARY_OP;
+            }
+        } else if (node->left && node->right && 
+                  (node->left->nodeType == CONST || 
+                   node->right->nodeType == CONST)) {
+            
+
+            if (node->left->nodeType == CONST) {
+                SwapChildren(ptrNode);
+                wasSwapped   = true;
+            }
+
+            if (IsEqual(node->right->value, 0)) {
+                switch (node->opType) {
+                    case OP_ADD: NODE_COPY(&curNode, node->left); break;
+                    case OP_SUB: NODE_COPY(&curNode, node->left); break;
+
+                    case OP_MUL: CONST(curNode, 0, node->parent); break;
+                    case OP_DIV: return ZERO_DIVISION_ERROR;
+                    
+                    case OP_POW: CONST(curNode, 1, node->parent); break;
+                    case OP_LOG: return MATH_DOMAIN_ERROR;
+
+                }
+            }
+            else if (IsEqual(node->right->value, 1)) {
+                switch (node->opType) {
+                    case OP_MUL: NODE_COPY(&curNode, node->left); break;
+                    case OP_DIV: NODE_COPY(&curNode, node->left); break;
+
+                    case OP_POW: NODE_COPY(&curNode, node->left); break;
+                }                
+            }
+            else {
+                if (wasSwapped) {
+                    SwapChildren(ptrNode);
+                }
+                return OK; 
+            }
+        }
+    }
+
+    if (wasSwapped) {
+        SwapChildren(ptrNode);
+    }
+    
+    if (curNode) {
+        ERROR_STATUSES NodeReplaceErrorStatus = NodeReplace(ptrNode, curNode);
+
+        ASSERT(NodeReplaceErrorStatus == OK, GetErrorString(NodeReplaceErrorStatus), 
+               NodeReplaceErrorStatus);
+    }
+    
+    fprintf(stderr, "(FoldConst): ended in ptrNode: %p\n", ptrNode);
+
+    return OK;
+}   
+
+bool IsEqual(double val1, double val2) {
+    return fabs(val1 - val2) < eps;
 }

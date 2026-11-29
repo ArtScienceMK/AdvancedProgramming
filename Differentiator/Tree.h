@@ -98,6 +98,10 @@ ERROR_STATUSES GetVizLen(   char* curLine, size_t* res);
 ERROR_STATUSES PrintOpType(OP_TYPES opType,     char** ptrBuffer, size_t* ptrBufferSize);
 ERROR_STATUSES PrintDouble(double value, char** ptrBuffer, size_t* ptrBufferSize);
 
-ERROR_STATUSES NodeCopy(Node** ptrRes, Node* node);
+ERROR_STATUSES NodeCopy(   Node** ptrRes, Node* node);
+
+ERROR_STATUSES NodeReplace(Node** dest, Node* src);
+
+ERROR_STATUSES SwapChildren(Node** node);
 
 #endif /*  TREE_H  */
