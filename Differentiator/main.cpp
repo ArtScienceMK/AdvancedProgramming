@@ -132,15 +132,17 @@ int main() {
 
     TreeVizDump(&diffTree); 
 
-    ERROR_STATUSES FoldConstErrorStatus = FoldConst(&diffTree.root);
+    TreeTexDump(&diffTree); 
+
+    // ERROR_STATUSES FoldConstErrorStatus = FoldConst(&diffTree.root);
     
-    ASSERT(FoldConstErrorStatus == OK, GetErrorString(FoldConstErrorStatus), 
-           FoldConstErrorStatus);
-    // fprintf(stderr, "diffTree.root: %p\n", diffTree.root);
+    // ASSERT(FoldConstErrorStatus == OK, GetErrorString(FoldConstErrorStatus), 
+    //        FoldConstErrorStatus);
+    // // fprintf(stderr, "diffTree.root: %p\n", diffTree.root);
 
-    TreeVizDump(&diffTree); 
+    // TreeVizDump(&diffTree); 
 
-    SaveTree(&diffTree);
+    // SaveTree(&diffTree);
 
     TreeDestroy(&tree);
     TreeDestroy(&diffTree);

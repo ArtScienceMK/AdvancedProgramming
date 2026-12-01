@@ -27,6 +27,18 @@
 #include "MyError.h"
 #include "MyAssert.h"
 #include "Tree.h"
+#include "MyString.h"
+
+#define ADD_LINE_CHECK ASSERT(AddLineErrorStatus == OK, GetErrorString(AddLineErrorStatus), AddLineErrorStatus);
+
+#define ADD_LINE(buffer, ptrBufferInd, curLine) AddLineErrorStatus = AddLine(buffer, ptrBufferInd, curLine);\
+        ADD_LINE_CHECK
+
+#define ADD_LINE_CLEAN_CHECK ASSERT(AddLineCleanErrorStatus == OK, GetErrorString(AddLineCleanErrorStatus), AddLineCleanErrorStatus);
+
+#define ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine) AddLineCleanErrorStatus = AddLineClean(buffer, ptrBufferInd, curLine);\
+        ADD_LINE_CLEAN_CHECK        
+
 
 int DUMP_CNT = 1;
 
@@ -47,6 +59,15 @@ const char* TreeSaveFilename = "dataSave.trq";
 const int TreeFileSize       = 20000;
 const int MaxTreeLineSize    = 200;
 
+const char* TexSrcFilename   = "TreeTexSrc.tex";
+
+const char* TexDumpFilename  = "TreeTexDump";
+const char* TexDumpExtension = ".tex";
+
+const int   TexFileSize      = 30000;
+const int MaxTexLineSize     = 300;
+
+
 const int MaxObjectLineSize  = 30;
 const int MaxDefLineSize     = 600;
 const int MaxTraitsCnt       = 50;
@@ -56,8 +77,10 @@ const int MaxOpLineSize      = 10;
 const int MaxConstLineSize   = 10;
 
 const char* DotFileTemplate = "digraph G{\n\trankdir=TB;\n\tnode[color=\"#000000\", style=filled, fillcolor=\"#00ff88\", fontsize=14, shape=\"Mrecord\"];\n";
+const char* TexFileTemplate = "TexHeader.tex";
 
 const char* DotSystemCallTemplate = "dot dot.txt -Tpng -o ";
+const char* TexSystemCallTemplate = "pdflatex -jobname=";
 
 
 // int main() {    
@@ -422,7 +445,7 @@ ERROR_STATUSES TreeVizDump(Tree* ptrTree) {
 
     char* curDumpFilename = NULL;
 
-    ERROR_STATUSES GenerateDumpFilenameErrorStatus = GenerateDumpFilename(&curDumpFilename);
+    ERROR_STATUSES GenerateDumpFilenameErrorStatus = GenerateDumpFilename(&curDumpFilename, PNG);
     
     ASSERT(GenerateDumpFilenameErrorStatus == OK, GetErrorString(GenerateDumpFilenameErrorStatus), 
            GenerateDumpFilenameErrorStatus);
@@ -486,7 +509,7 @@ ERROR_STATUSES GenerateDotFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBuffe
     strcpy(buffer + bufferInd, DotFileTemplate);
     bufferInd += strlen(DotFileTemplate);
 
-    char* curLine = (char*)calloc(MaxDotLineSize, sizeof(curLine[0]));
+    char* curLine = (char*)calloc(MaxTexLineSize, sizeof(curLine[0]));
    
     ASSERT(curLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
 
@@ -507,19 +530,32 @@ ERROR_STATUSES GenerateDotFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBuffe
     return OK;
 }
 
-ERROR_STATUSES GenerateDumpFilename(char** ptrFilename) {
+ERROR_STATUSES GenerateDumpFilename(char** ptrFilename, EXTENSIONS extension) {
     // static int DUMP_CNT = 1;
 
     ASSERT(ptrFilename != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
     char* curDumpFilename = (char*) calloc(MaxFilenameLen, sizeof(curDumpFilename[0]));
-
+    
+    ASSERT(curDumpFilename != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+    
     int curDumpFilenameInd = 0;
 
-    ASSERT(curDumpFilename != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
-
-    strcpy(curDumpFilename + curDumpFilenameInd, VizDumpFilename);
-    curDumpFilenameInd += strlen(VizDumpFilename);
+    switch (extension) {
+        case PNG: {
+            strcpy(curDumpFilename + curDumpFilenameInd, VizDumpFilename);
+            curDumpFilenameInd += strlen(VizDumpFilename);
+            break;
+        }
+        case TEX: {
+            strcpy(curDumpFilename + curDumpFilenameInd, TexDumpFilename);
+            curDumpFilenameInd += strlen(TexDumpFilename);
+            break;
+        }
+        default: {
+            return UNKNOWN_EXTENSION;
+        }
+    }
 
     char* numberLine = (char*) calloc(MaxNumberLineSize, sizeof(numberLine[0]));
 
@@ -530,8 +566,21 @@ ERROR_STATUSES GenerateDumpFilename(char** ptrFilename) {
     strcpy(curDumpFilename + curDumpFilenameInd, numberLine);
     curDumpFilenameInd += strlen(numberLine);
 
-    strcpy(curDumpFilename + curDumpFilenameInd, VizDumpExtension);
-    curDumpFilenameInd += strlen(VizDumpExtension);
+    switch (extension) {
+        case PNG: {
+            strcpy(curDumpFilename + curDumpFilenameInd, VizDumpExtension);
+            curDumpFilenameInd += strlen(VizDumpExtension);
+            break;
+        }
+        case TEX: {
+            strcpy(curDumpFilename + curDumpFilenameInd, TexDumpExtension);
+            curDumpFilenameInd += strlen(TexDumpExtension);
+            break;
+        }
+        default: {
+            return UNKNOWN_EXTENSION;
+        }
+    }
 
     *ptrFilename = curDumpFilename;
 
@@ -550,21 +599,53 @@ ERROR_STATUSES ClearLine(char* line) {
     return OK;
 }
 
-ERROR_STATUSES AddLine(char* buffer, size_t* ptrBufferSize, char* toAdd) {
+ERROR_STATUSES AddLine(char* buffer, size_t* ptrBufferSize, const char* toAdd) {
     ASSERT(buffer        != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(ptrBufferSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(toAdd         != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
-    strcpy(buffer + *ptrBufferSize, toAdd);
+    int toAddLen = strlen(toAdd);  //  BUG (When curLine 2.000000, smth strange happens, after strcpy string disappears)
+
+    // fprintf(stderr, "(AddLine): BEFORE buffer: <%s>, size: %zu, wanna add: <%s> with size %zu\n", 
+    //                  buffer, *ptrBufferSize, toAdd, strlen(toAdd));
+
+    // fprintf(stderr, "(AddLine) toAdd BEFORE strcpy\n");
+
+    // for (int i = 0; i < toAddLen; i++) {
+    //     fprintf(stderr, "(AddLine): toAdd[%i]: <%c>\n", i, toAdd[i]);
+    // }
+
+    // fprintf(stderr, "(AddLine) BEFORE next %i bytes of buffer\n", toAddLen);
+
+    // for (int i = 0; i < strlen(toAdd); i++) {
+    //     fprintf(stderr, "(AddLine): buffer[%i]: <%c>\n", i, buffer[*ptrBufferSize + i]);
+    // }
+
+    char* ptrDest = buffer + *ptrBufferSize;
     
-    int toAddLen = strlen(toAdd);
+    // fprintf(stderr, "toAdd before copy: %p\n", toAdd);
+
+    strcpy(ptrDest, toAdd);
+
+    // fprintf(stderr, "toAdd after copy: %p\n", toAdd);
+
+    // fprintf(stderr, "(AddLine) toAdd AFTER strcpy\n");
+
+    // for (int i = 0; i < toAddLen; i++) {
+    //     fprintf(stderr, "(AddLine): toAdd[%i]: <%c>\n", i, toAdd[i]);
+    // }
+
+    // fprintf(stderr, "(AddLine): toAdd after strcpy: <%s>\n", toAdd);
+    
     *ptrBufferSize += toAddLen;
 
+    // fprintf(stderr, "(AddLine): AFTER buffer: <%s>, size: %zu, added: <%s>\n", 
+    //                  buffer, *ptrBufferSize, toAdd);
     return OK;
 }
 
 ERROR_STATUSES AddLineClean(char* buffer, size_t* ptrBufferSize, char* toAdd) {
-    ERROR_STATUSES AddLineErrorStatus = AddLine(buffer, ptrBufferSize, toAdd);
+    ERROR_STATUSES AddLineErrorStatus = AddLine(buffer, ptrBufferSize, (const char*)toAdd);
 
     ASSERT(AddLineErrorStatus == OK, GetErrorString(AddLineErrorStatus),
            AddLineErrorStatus);
@@ -630,11 +711,11 @@ ERROR_STATUSES StringToDouble(char* curLine, double* ptrRes) {
 ERROR_STATUSES UnlinkFile(const char* filename) {
     ASSERT(filename != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
-    int fileDesc = open(filename, O_WRONLY | O_CREAT, S_IRWXU); //  unlink
+    fprintf(stderr, "(UnlinkFile): wanna unlink (or create) file: <%s>\n", filename);
+
+    int fileDesc = open(filename, O_WRONLY | O_CREAT | O_TRUNC, S_IRWXU); //  unlink
 
     ASSERT(fileDesc >= 0, GetErrorString(FILE_ACCESS_DENIED), FILE_ACCESS_DENIED);
-    
-    ftruncate(fileDesc, 0);
 
     close(fileDesc);
 
@@ -981,6 +1062,36 @@ ERROR_STATUSES ReadFile(const char* filename, char** ptrBuffer, size_t* ptrBuffe
     return OK;
 }
 
+ERROR_STATUSES ReadFileReady(const char* filename, char* buffer, size_t* ptrBufferSize) {
+    ASSERT(filename      != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(buffer        != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrBufferSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    int fileDesc = open(filename, O_RDONLY);
+
+    ASSERT(fileDesc >= 0, GetErrorString(FILE_ACCESS_DENIED), FILE_ACCESS_DENIED);
+
+    size_t fileSize = 0;
+
+    ERROR_STATUSES GetFileSizeErrorStatus = GetFileSize(fileDesc, &fileSize);
+
+    ASSERT(GetFileSizeErrorStatus == OK, GetErrorString(GetFileSizeErrorStatus),
+           GetFileSizeErrorStatus);
+
+    size_t addSize = fileSize + sizeof(char);
+
+    ON_DEBUG(fprintf(stderr, "addSize: %zu\n", addSize);)
+    
+    int charsRead = read(fileDesc, buffer + *ptrBufferSize, sizeof(buffer[0]) * addSize);
+    // fclose(ptrFile);
+
+    buffer[*ptrBufferSize + addSize - 1] = '\0';
+
+    *ptrBufferSize = *ptrBufferSize + addSize;
+
+    return OK;
+}
+
 ERROR_STATUSES GetFileSize(int fileDesc, size_t* ptrFileSize) {
     struct stat fileStats = {};
 
@@ -1080,7 +1191,7 @@ ERROR_STATUSES PrintOpType(OP_TYPES opType, char** ptrBuffer, size_t* ptrBufferS
     char* buffer = (char*) calloc(MaxOpLineSize, sizeof(buffer[0]));
 
     ASSERT(buffer != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
-
+    
     switch (opType) {
         case (OP_ADD):    strcpy(buffer, "+"); break;
         case (OP_SUB):    strcpy(buffer,  "-"); break;
@@ -1181,3 +1292,338 @@ ERROR_STATUSES SwapChildren(Node** ptrNode) {
     return OK;
 }
 
+ERROR_STATUSES TreeTexDump(Tree* ptrTree) {
+    ERROR_STATUSES TreeVerifyErrorStatus = TreeVerify(ptrTree);
+
+    ASSERT(TreeVerifyErrorStatus == OK, GetErrorString(TreeVerifyErrorStatus),
+           TreeVerifyErrorStatus);
+
+    fprintf(stderr, "(TreeTexDump): started, verification done succesfully!\n");
+    
+    char* buffer = NULL;
+
+    size_t bufferSize = 0;
+
+    ERROR_STATUSES GenerateTexFileErrorStatus = GenerateTexFile(ptrTree, &buffer, &bufferSize);
+
+    ASSERT(GenerateTexFileErrorStatus == OK, GetErrorString(GenerateTexFileErrorStatus),
+           GenerateTexFileErrorStatus);
+
+    fprintf(stderr, "(TreeTexDump): generated .tex file succesfully!\n");
+   
+    ERROR_STATUSES UnlinkTexFileErrorStatus = UnlinkFile(TexSrcFilename);
+    
+    ASSERT(UnlinkTexFileErrorStatus == OK, GetErrorString(UnlinkTexFileErrorStatus), UnlinkTexFileErrorStatus);
+    
+    ERROR_STATUSES WriteBufferToTexFileErrorStatus = WriteBufferToFile(TexSrcFilename, buffer, bufferSize);
+    
+    ASSERT(WriteBufferToTexFileErrorStatus == OK, GetErrorString(WriteBufferToTexFileErrorStatus),
+    WriteBufferToTexFileErrorStatus);
+    
+    // exit(0);
+
+    char* texCallLine = (char*) calloc(strlen(TexSystemCallTemplate) + 2 * MaxFilenameLen, 
+                                       sizeof(texCallLine[0]));
+    
+    ASSERT(texCallLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+    
+    size_t texCallLineInd = 0;
+
+    ERROR_STATUSES AddLineErrorStatus = OK;
+
+    ADD_LINE(texCallLine, &texCallLineInd, (char*)TexSystemCallTemplate);
+
+    char* curDumpFilename = NULL;
+
+    ERROR_STATUSES GenerateDumpFilenameErrorStatus = GenerateDumpFilename(&curDumpFilename, TEX);
+    
+    ASSERT(GenerateDumpFilenameErrorStatus == OK, GetErrorString(GenerateDumpFilenameErrorStatus), 
+           GenerateDumpFilenameErrorStatus);
+    
+    ON_DEBUG(fprintf(stderr, "dump filename: <%s>\n", curDumpFilename);)
+
+    ADD_LINE(texCallLine, &texCallLineInd, curDumpFilename);
+    ADD_LINE(texCallLine, &texCallLineInd, " ");
+    
+    ADD_LINE(texCallLine, &texCallLineInd, TexSrcFilename);
+
+    ON_DEBUG(fprintf(stderr, "texCallLineInd: <%s>\n", texCallLine);)
+
+    int SystemCallErrorStatus = system(texCallLine);
+
+    ASSERT(SystemCallErrorStatus == 0, GetErrorString(SYSTEM_CALL_ERROR), SYSTEM_CALL_ERROR);
+
+    return OK;
+
+}
+
+ERROR_STATUSES GenerateTexFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize) {
+    
+    fprintf(stderr, "(GenerateTexFile): started!\n");
+
+    char* buffer = (char*)calloc(TexFileSize, sizeof(buffer[0]));
+    
+    ASSERT(buffer != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+    
+    fprintf(stderr, "(GenerateTexFile) buffer: %zu, end of allocated memory: %zu\n", buffer, buffer + TexFileSize - 1);
+
+    size_t bufferInd = 0;
+
+    ERROR_STATUSES AddLineCleanErrorStatus = OK;
+
+    ERROR_STATUSES ReadFileReadyErrorStatus = ReadFileReady(TexFileTemplate, buffer, &bufferInd);
+
+    ASSERT(ReadFileReadyErrorStatus == OK, GetErrorString(ReadFileReadyErrorStatus), 
+           ReadFileReadyErrorStatus);
+
+    fprintf(stderr, "(GenerateTexFile): read .tex template succesfully: buffer: <%s>!\n", buffer);
+    
+    fprintf(stderr, "(GenerateTexFile) buffer: %zu, end of allocated memory: %zu\n", buffer, buffer + TexFileSize - 1);
+
+    buffer[bufferInd - 1] = ' ';
+
+    char* curLine = (char*)calloc(MaxTexLineSize, sizeof(curLine[0]));
+    
+    ASSERT(curLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+
+    fprintf(stderr, "(GenerateTexFile) curLine: %zu, end of allocated memory: %zu\n", curLine, curLine + MaxTexLineSize - 1);
+
+    // exit(0);
+
+    fprintf(stderr, "(GenerateTexFile) BEFORE RECURSIVE CALLS\n");
+    fprintf(stderr, "(GenerateTexFile) buffer: %zu, end of allocated memory: %zu\n", buffer, buffer + TexFileSize - 1);
+    fprintf(stderr, "(GenerateTexFile) curLine: %zu, end of allocated memory: %zu\n", curLine, curLine + MaxTexLineSize - 1);
+
+
+    ERROR_STATUSES RecNodeTexDumpErrorStatus = RecNodeTexDump(ptrTree->root, buffer, &bufferInd, curLine);    
+
+    ASSERT(RecNodeTexDumpErrorStatus == OK, GetErrorString(RecNodeTexDumpErrorStatus), 
+           RecNodeTexDumpErrorStatus);
+
+    fprintf(stderr, "(GenerateTexFile) AFTER RECURSIVE CALLS\n");
+    fprintf(stderr, "(GenerateTexFile) buffer: %zu, end of allocated memory: %zu\n", buffer, buffer + TexFileSize - 1);
+    fprintf(stderr, "(GenerateTexFile) curLine: %zu, end of allocated memory: %zu\n", curLine, curLine + MaxTexLineSize - 1);
+    // fprintf(stderr, "ALL BUFFER\n");
+
+    // for (int i = 0; i < bufferInd; i++) {
+    //     fprintf(stderr, "buffer[%i]: <%c>\n", i, buffer[i]);
+    // }
+    // exit(0);
+
+    // fprintf(stderr, "(GenerateTexFile) BEFORE SPRINTF next %i bytes of buffer\n", 20);
+
+    // for (int i = 0; i < 20; i++) {
+    //     fprintf(stderr, "(GenerateTexFile): buffer[%i]: <%c>\n", i + bufferInd, buffer[i + bufferInd]);
+    // }
+
+    sprintf(curLine, "\n\\end{align*}\n\n\\end{document}\n");
+
+    // fprintf(stderr, "(GenerateTexFile) AFTER SPRINTF next %i bytes of buffer\n", 20);
+
+    // for (int i = 0; i < 20; i++) {
+    //     fprintf(stderr, "(GenerateTexFile): buffer[%i]: <%c>\n", i + bufferInd, buffer[i + bufferInd]);
+    // }
+
+    // fprintf(stderr, "buffer: %zu, buffer + bufferInd: %zu, curLine: %zu\n", buffer, buffer + bufferInd, curLine);
+
+    // exit(0);
+
+    // fprintf(stderr, "(AddLine) AFTERnext %i bytes of buffer\n", 20);
+    
+    // for (int i = 0; i < 20; i++) {
+    //     fprintf(stderr, "(AddLine): buffer[%i]: <%c>\n", i, buffer[i + bufferInd]);
+    // }
+
+    // exit(0);
+    fprintf(stderr, "(GenerateTexFile) curLine: <%s>\n", curLine);
+
+    ADD_LINE_CLEAN(buffer, &bufferInd, curLine);
+
+    fprintf(stderr, "(GenerateTexFile): buffer: <%s>, size: %zu\n", buffer, bufferInd);
+
+    *ptrBuffer     = buffer;
+    *ptrBufferSize = bufferInd;
+
+    return OK;
+}
+
+ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine) {
+    fprintf(stderr, "(RecNodeTexDump): started in ptrNode: %p, nodeType: %c, opType: %c,  value: %lf, varName: <%s>, left: %p, right: %p\n",
+                    ptrNode, ptrNode->nodeType, ptrNode->opType, ptrNode->value, ptrNode->varName, ptrNode->left, ptrNode->right);
+    
+    fprintf(stderr, "(RecNodeTexDump): curBuffer <%s> having size %zu \n", buffer, *ptrBufferInd);
+                    
+    sprintf(curLine, "(");
+    fprintf(stderr, "(RecNodeTexDump): wanna print <%s> \n", curLine);
+
+    size_t curLineInd = 0;
+
+    ERROR_STATUSES AddLineCleanErrorStatus = OK;
+    
+    ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+    
+    switch (ptrNode->nodeType) {
+        case CONST: {
+            fprintf(stderr, "(RecNodeTexDump): CONST found\n");
+            
+            sprintf(curLine, "%lg", ptrNode->value);
+            fprintf(stderr, "(RecNodeTexDump): wanna print <%s>, with size %zu \n", curLine, strlen(curLine));
+            ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+            fprintf(stderr, "(RecNodeTexDump): buffer after adding <%s>, size: %zu \n", buffer, *ptrBufferInd);
+            break;
+        }
+        case VAR: {
+            fprintf(stderr, "(RecNodeTexDump): VAR found\n");
+
+            sprintf(curLine, "%s", ptrNode->varName);
+            fprintf(stderr, "(RecNodeTexDump): wanna print <%s> \n", curLine);
+            ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+            break;
+        }
+        case OP: {
+            fprintf(stderr, "(RecNodeTexDump): OP found\n");
+
+            int syntaxGroup = 0;
+
+            switch (ptrNode->opType) {
+                case OP_ADD: {
+                    syntaxGroup = 1;
+                    break;
+                }
+                case OP_SUB: {
+                    syntaxGroup = 1;
+                    break;                    
+                }
+                case OP_MUL: {
+                    syntaxGroup = 1;
+                    break;
+                }
+                case OP_DIV: {
+                    syntaxGroup = 2;
+                    break;
+                }
+                case OP_POW: {
+                    syntaxGroup = 2;
+                    break;
+                }
+                case OP_LOG: {
+                    syntaxGroup = 2;
+                    break;
+                } 
+                default: {
+                    syntaxGroup = 3;
+                    break;
+                }
+            }
+
+            char* opLine      = NULL;
+            size_t opLineSize = 0;
+
+            switch (syntaxGroup) {
+                case 1: {
+                    fprintf(stderr, "(RecNodeTexDump): FIRST syntax group\n");
+
+                    if (ptrNode->left != NULL) {
+                        RecNodeTexDump(ptrNode->left, buffer, ptrBufferInd, curLine);
+                    }
+
+                    fprintf(stderr, "(RecNodeTexDump): left son called successfully\n");
+
+                    switch (ptrNode->opType) {
+                        case OP_ADD: sprintf(curLine, "+ ");      break;
+                        case OP_SUB: sprintf(curLine, "- ");      break;
+                        case OP_MUL: sprintf(curLine, "\\times ");  break;
+                    }
+
+                    ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+                    
+                    if (ptrNode->right != NULL) {
+                        RecNodeTexDump(ptrNode->right, buffer, ptrBufferInd, curLine);
+                    }
+                    break;
+
+                }
+                case 2: {
+                    fprintf(stderr, "(RecNodeTexDump): SECOND syntax group\n");
+
+                    switch (ptrNode->opType) {
+                        case OP_DIV: sprintf(curLine, "\\frac{"); break;
+                        case OP_POW: sprintf(curLine, "\\left("); break;
+                        case OP_LOG: sprintf(curLine, "\\log_");  break;
+                    }
+                    ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+                    
+                    if (ptrNode->left != NULL) {
+                        RecNodeTexDump(ptrNode->left, buffer, ptrBufferInd, curLine);
+                    }
+
+                    fprintf(stderr, "(RecNodeTexDump): left son proceed successfully\n");
+
+                    switch (ptrNode->opType) {
+                        case OP_DIV: sprintf(curLine, "}{");         break;
+                        case OP_POW: sprintf(curLine, "\\right)^{"); break;
+                        case OP_LOG: sprintf(curLine, " ");          break;
+                    }
+                
+                    ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+
+                    if (ptrNode->right != NULL) {
+                        RecNodeTexDump(ptrNode->right, buffer, ptrBufferInd, curLine);
+                    }
+
+                    fprintf(stderr, "(RecNodeTexDump): right son proceed successfully\n");
+
+                    switch(ptrNode->opType) {
+                        case OP_DIV: sprintf(curLine, "}"); break;
+                        case OP_POW: sprintf(curLine, "}"); break;
+                    }
+
+                    ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+                    break;
+                }
+                case 3:
+                    fprintf(stderr, "(RecNodeTexDump): THIRD syntax group\n");
+
+                    sprintf(curLine, "\\");
+                    curLineInd = 1;
+
+
+                    PrintOpType(ptrNode->opType, &opLine, &opLineSize);
+
+                    fprintf(stderr, "(RecNodeTexDump): opLine <%s> \n", opLine);
+
+                    strcpy(curLine + curLineInd, opLine);
+                    curLineInd += opLineSize;
+
+                    sprintf(curLine + curLineInd, " ");
+                    curLineInd += 1;
+                    
+                    fprintf(stderr, "(RecNodeTexDump): wanna print <%s>\n", curLine);
+                    ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+
+                    if (ptrNode->left != NULL) {
+                        RecNodeTexDump(ptrNode->left, buffer, ptrBufferInd, curLine);
+                    }
+
+                    break;
+
+                default:
+                    return UNKNOWN_OP_TYPE;
+            }
+            break;
+        }
+        default: {
+            return UNKNOWN_NODE_TYPE;
+        }
+    }
+    sprintf(curLine, ") ");
+    fprintf(stderr, "(RecNodeTexDump): wanna print <%s> \n", curLine); 
+
+    ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
+
+    fprintf(stderr, "(RecNodeTexDump): curBuffer <%s> having size %zu \n", buffer, *ptrBufferInd);
+
+    fprintf(stderr, "(RecNodeTexDump): ended in ptrNode: %p\n", ptrNode);
+
+    return OK;
+}

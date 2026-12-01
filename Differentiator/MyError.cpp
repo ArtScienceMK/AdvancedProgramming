@@ -205,6 +205,9 @@ const char* GetErrorString(ERROR_STATUSES errorStatus) {
         
         case MATH_DOMAIN_ERROR:
             return "Called math function with variable value, which is out of the function domain!\n";
+        
+        case UNKNOWN_EXTENSION:
+            return "Got an unknown file extension!\n";
 
         default:
             return "Unknown error status!\n";

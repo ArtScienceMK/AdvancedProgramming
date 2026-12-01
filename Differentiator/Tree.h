@@ -31,6 +31,12 @@ enum OP_TYPES {
     OP_TH       = 'K',
 };
 
+enum EXTENSIONS {
+    NONE = 0,
+    PNG  = 1,
+    TEX  = 2,
+}; 
+
 struct Node {
     NODE_TYPES nodeType;
     OP_TYPES   opType;
@@ -73,11 +79,12 @@ ERROR_STATUSES TreeVizDump(     Tree* ptrTree);
 ERROR_STATUSES RecNodeVizDump(  Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine);
 
 ERROR_STATUSES GenerateDotFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize);
-ERROR_STATUSES GenerateDumpFilename(char** ptrFilename);
+ERROR_STATUSES GenerateTexFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize);
+ERROR_STATUSES GenerateDumpFilename(char** ptrFilename, EXTENSIONS extension);
 
 ERROR_STATUSES ClearLine(char* line);
-ERROR_STATUSES AddLine(     char* buffer, size_t* ptrBufferSize, char* toAdd);
-ERROR_STATUSES AddLineClean(char* buffer, size_t* ptrBufferSize, char* toAdd);
+ERROR_STATUSES AddLine(     char* buffer, size_t* ptrBufferSize, const char* toAdd);
+ERROR_STATUSES AddLineClean(char* buffer, size_t* ptrBufferSize,       char* toAdd);
 
 ERROR_STATUSES StringToDouble(char* curLine, TreeElement_t* ptrRes);
 
@@ -90,6 +97,8 @@ ERROR_STATUSES SaveTree(        Tree* ptrTree);
 ERROR_STATUSES LoadTree(        Tree* ptrTree);
 
 ERROR_STATUSES ReadFile(const char* filename, char** ptrBuffer, size_t* ptrBufferSize);
+ERROR_STATUSES ReadFile(const char* filename, char*  buffer,    size_t* ptrBufferSize);
+
 ERROR_STATUSES GetFileSize(int fileDesc, size_t* ptrFileSize);
 
 ERROR_STATUSES CropLastChar(char* curLine, size_t* ptrCurLineInd);
@@ -103,5 +112,8 @@ ERROR_STATUSES NodeCopy(   Node** ptrRes, Node* node);
 ERROR_STATUSES NodeReplace(Node** dest, Node* src);
 
 ERROR_STATUSES SwapChildren(Node** node);
+
+ERROR_STATUSES TreeTexDump(     Tree* ptrTree);
+ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine);
 
 #endif /*  TREE_H  */
