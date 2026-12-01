@@ -209,6 +209,9 @@ const char* GetErrorString(ERROR_STATUSES errorStatus) {
         case UNKNOWN_EXTENSION:
             return "Got an unknown file extension!\n";
 
+        case DIFF_INPUT_ERROR:
+            return "Got incorrect user input in differentiator!\n";
+
         default:
             return "Unknown error status!\n";
     }

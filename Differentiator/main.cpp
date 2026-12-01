@@ -17,6 +17,9 @@
     sourceLocation.line = __LINE__;\
     sourceLocation.name = strdup(STRINGIFY(varName));
 
+#define RUN_SAFE(...) ERROR_STATUSES ErrorStatus = (VA_ARGS);\
+                      ASSERT(ErrorStatus == OK, GetErrorString(ErrorStatus), ErrorStatus);
+
 #define CHECK_CREATE ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),\
                             NodeCreateErrorStatus)
 
@@ -118,35 +121,14 @@ ERROR_STATUSES DiffTh(      Node* node, Node** ptrRes);
 
 ERROR_STATUSES FoldConst(   Node** ptrNode);
 
+ERROR_STATUSES StartUserCycle(void);
+
+ERROR_STATUSES Sketch(      Node* node);
+
 bool IsEqual(double val1, double val2);
 
 int main() {
-    Tree tree = {};
-
-    LoadTree(&tree);
-
-    Tree diffTree = {};
-    TreeInit(&diffTree);
-
-    Diff(tree.root, &(diffTree.root));
-
-    TreeVizDump(&diffTree); 
-
-    TreeTexDump(&diffTree); 
-
-    // ERROR_STATUSES FoldConstErrorStatus = FoldConst(&diffTree.root);
-    
-    // ASSERT(FoldConstErrorStatus == OK, GetErrorString(FoldConstErrorStatus), 
-    //        FoldConstErrorStatus);
-    // // fprintf(stderr, "diffTree.root: %p\n", diffTree.root);
-
-    // TreeVizDump(&diffTree); 
-
-    // SaveTree(&diffTree);
-
-    TreeDestroy(&tree);
-    TreeDestroy(&diffTree);
-    
+    StartUserCycle();   
     return 0;
 }
 
@@ -1573,7 +1555,85 @@ ERROR_STATUSES FoldConst(Node** ptrNode) {
     fprintf(stderr, "(FoldConst): ended in ptrNode: %p\n", ptrNode);
 
     return OK;
-}   
+}  
+
+ERROR_STATUSES StartUserCycle() {
+    Tree tree = {};
+
+    LoadTree(&tree);
+
+    Sketch(&tree);
+
+    // Tree diffTree = {};
+    // TreeInit(&diffTree);
+
+    // int nDiff = 0;
+
+    // printf("Введите порядок производной: ");
+
+    // if (!scanf("%i", &nDiff)) {
+    //     printf("Число введено некорректно\n");
+    //     return DIFF_INPUT_ERROR;
+    // }
+
+    // TreeVizDump(&tree); 
+
+    // TreeTexDump(&tree); 
+
+
+    // ERROR_STATUSES DiffErrorStatus = OK;
+
+    // DiffErrorStatus = Diff(tree.root, &(diffTree.root));
+
+    // CHECK_DIFF
+
+    // for (int i = 0; i < nDiff; i++) {
+    //     FoldConst(&(diffTree.root));
+
+    //     TreeVizDump(&diffTree); 
+
+    //     TreeTexDump(&diffTree); 
+
+    //     Diff(diffTree.root, &(diffTree.root));
+    // }
+
+
+    // ERROR_STATUSES FoldConstErrorStatus = FoldConst(&diffTree.root);
+    
+    // ASSERT(FoldConstErrorStatus == OK, GetErrorString(FoldConstErrorStatus), 
+    //        FoldConstErrorStatus);
+    // fprintf(stderr, "diffTree.root: %p\n", diffTree.root);
+
+    // TreeVizDump(&diffTree); 
+
+    // SaveTree(&diffTree);
+
+    TreeDestroy(&tree);
+    // TreeDestroy(&diffTree);
+
+    return OK;
+}
+
+ERROR_STATUSES Sketch(Node* node, double xL, double xR, double step) {
+    double y = 0;
+    
+    char* buffer = (char*) calloc(MaxGraphicFileSize, sizeof(buffer[0]));
+
+    ASSERT(buffer != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+
+
+    char* curLine = (char*) calloc(MaxGraphicLineSize, sizeof(curLine[0]));
+
+    ASSERT(curLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+
+    for (double x = xL; x < xR; x += step) {
+        Calculate(node, x, &y);
+        
+        sprintf(curLine, "%lg %lg\n", x, y);
+
+        ADD_LINE_CLEAN()
+    }
+}
 
 bool IsEqual(double val1, double val2) {
     return fabs(val1 - val2) < eps;

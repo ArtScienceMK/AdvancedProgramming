@@ -433,7 +433,7 @@ ERROR_STATUSES TreeVizDump(Tree* ptrTree) {
     ASSERT(WriteBufferToDotFileErrorStatus == OK, GetErrorString(WriteBufferToDotFileErrorStatus),
            WriteBufferToDotFileErrorStatus);
 
-        char* dotCallLine = (char*) calloc(strlen(DotSystemCallTemplate) + MaxFilenameLen, 
+    char* dotCallLine = (char*) calloc(strlen(DotSystemCallTemplate) + MaxFilenameLen, 
                                        sizeof(dotCallLine[0]));
     
     ASSERT(dotCallLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
@@ -460,6 +460,10 @@ ERROR_STATUSES TreeVizDump(Tree* ptrTree) {
     int SystemCallErrorStatus = system(dotCallLine);
 
     ASSERT(SystemCallErrorStatus == 0, GetErrorString(SYSTEM_CALL_ERROR), SYSTEM_CALL_ERROR);
+
+    free(buffer);
+    free(dotCallLine);
+    free(curDumpFilename);
 
     return OK;
 }
@@ -1353,6 +1357,8 @@ ERROR_STATUSES TreeTexDump(Tree* ptrTree) {
 
     ASSERT(SystemCallErrorStatus == 0, GetErrorString(SYSTEM_CALL_ERROR), SYSTEM_CALL_ERROR);
 
+    free(buffer);
+
     return OK;
 
 }
@@ -1451,7 +1457,7 @@ ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
     fprintf(stderr, "(RecNodeTexDump): started in ptrNode: %p, nodeType: %c, opType: %c,  value: %lf, varName: <%s>, left: %p, right: %p\n",
                     ptrNode, ptrNode->nodeType, ptrNode->opType, ptrNode->value, ptrNode->varName, ptrNode->left, ptrNode->right);
     
-    fprintf(stderr, "(RecNodeTexDump): curBuffer <%s> having size %zu \n", buffer, *ptrBufferInd);
+    // fprintf(stderr, "(RecNodeTexDump): curBuffer <%s> having size %zu \n", buffer, *ptrBufferInd);
                     
     sprintf(curLine, "(");
     fprintf(stderr, "(RecNodeTexDump): wanna print <%s> \n", curLine);

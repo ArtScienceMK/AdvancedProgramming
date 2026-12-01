@@ -97,7 +97,7 @@ ERROR_STATUSES SaveTree(        Tree* ptrTree);
 ERROR_STATUSES LoadTree(        Tree* ptrTree);
 
 ERROR_STATUSES ReadFile(const char* filename, char** ptrBuffer, size_t* ptrBufferSize);
-ERROR_STATUSES ReadFile(const char* filename, char*  buffer,    size_t* ptrBufferSize);
+ERROR_STATUSES ReadFileReady(const char* filename, char*  buffer,    size_t* ptrBufferSize);
 
 ERROR_STATUSES GetFileSize(int fileDesc, size_t* ptrFileSize);
 

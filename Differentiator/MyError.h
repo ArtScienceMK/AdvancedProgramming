@@ -78,7 +78,8 @@ enum ERROR_STATUSES {
     UNKNOWN_OP_TYPE                      = 67,
     UNKNOWN_BINARY_OP                    = 68,
     MATH_DOMAIN_ERROR                    = 69,     
-    UNKNOWN_EXTENSION                    = 70,                
+    UNKNOWN_EXTENSION                    = 70,  
+    DIFF_INPUT_ERROR                     = 71,              
 };
 
 EXTERN const char* GetErrorString(ERROR_STATUSES errorStatus);
