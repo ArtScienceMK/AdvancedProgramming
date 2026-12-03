@@ -124,11 +124,28 @@ ERROR_STATUSES FoldConst(   Node** ptrNode);
 ERROR_STATUSES StartUserCycle(void);
 
 ERROR_STATUSES GetNDerivative(Tree* ptrTree, Tree* ptrRes);
+ERROR_STATUSES GetTaylor(Tree* ptrTree, Tree* ptrRes, double x0);
 
 bool IsEqual(double val1, double val2);
 
 int main() {
-    StartUserCycle();   
+    StartUserCycle();
+    
+    // ERROR_STATUSES ErrorStatusMacros = OK;
+
+    // Tree tree = {};
+
+    // LoadTree(&tree);
+
+    // Tree diffTree = {};
+    // RUN_SAFE(TreeInit(&diffTree));
+
+    // RUN_SAFE(GetTaylor(&tree, &diffTree, 0));
+
+    // TreeVizDump(&tree);
+
+    // TreeVizDump(&diffTree);
+
     return 0;
 }
 
@@ -1608,7 +1625,7 @@ ERROR_STATUSES StartUserCycle() {
         }
         else if (strcmp(inputLine, "Н") == 0) {
             printf("Что чертим?\n");
-            printf("[И]сходная функция, [П]роизводная\n");
+            printf("[И]сходная функция, [П]роизводная, [Т]ейлор, [В]сё вышеперечисленное\n");
             
             ClearLine(inputLine);
             inputLineInd = 0;
@@ -1624,9 +1641,24 @@ ERROR_STATUSES StartUserCycle() {
                 RUN_SAFE(Sketch(&tree, 0, 2, 0.01));
             } 
             else if (strcmp(inputLine, "П") == 0) {
-                printf("Я тебя съем!\n");
-                continue;
+                RUN_SAFE(GetNDerivative(&tree, &diffTree));
+
+                RUN_SAFE(Sketch(&diffTree, 0, 2, 0.01));
             } 
+            else if (strcmp(inputLine, "Т") == 0) {
+                RUN_SAFE(GetTaylor(&tree, &diffTree, 0));
+
+                RUN_SAFE(Sketch(&diffTree, 0, 2, 0.01));
+            } 
+            else if (strcmp(inputLine, "В") == 0) {
+                RUN_SAFE(Sketch(&tree, 0, 2, 0.01));
+                
+                RUN_SAFE(GetNDerivative(&tree, &diffTree));
+                RUN_SAFE(Sketch(&diffTree, 0, 2, 0.01));
+
+                RUN_SAFE(GetTaylor(&tree, &diffTree, 0));
+                RUN_SAFE(Sketch(&diffTree, 0, 2, 0.01));
+            }
             else {
                 return DIFF_MENU_INPUT_ERROR;
             }
@@ -1659,7 +1691,7 @@ ERROR_STATUSES GetNDerivative(Tree* ptrTree, Tree* ptrRes) {
     }
 
     Tree diffTree = {};
-    TreeInit(&diffTree);
+    RUN_SAFE(TreeInit(&diffTree));
 
     RUN_SAFE(Diff(ptrTree->root, &(diffTree.root)));            
 
@@ -1668,6 +1700,85 @@ ERROR_STATUSES GetNDerivative(Tree* ptrTree, Tree* ptrRes) {
     }
 
     *ptrRes = diffTree; 
+
+    return OK;
+}
+
+ERROR_STATUSES GetTaylor(Tree* ptrTree, Tree* ptrRes, double x0) {
+    ERROR_STATUSES NodeCreateErrorStatus = OK;
+    ERROR_STATUSES ErrorStatusMacros     = OK;
+
+    int nTaylor = 0;
+    
+    printf("Введите степень разложения: ");
+
+    if (!scanf("%i", &nTaylor)) {
+        printf("Ты не так ввёл число, пока\n");
+        return DIFF_INPUT_ERROR;
+    }
+
+    Tree diffTree = {};
+    RUN_SAFE(TreeInit(&diffTree));
+
+    Tree resTree = {};
+    RUN_SAFE(TreeInit(&resTree));
+
+    Node* curNode = NULL;
+
+    ADD(curNode, NULL);
+
+    resTree.root = curNode;
+
+    double y = 0, fact = 1;
+
+    Calculate(ptrTree->root, x0, &y);
+    CONST(curNode->left, y, curNode);
+    
+    Diff(ptrTree->root, &diffTree.root);
+    
+    ON_DEBUG(fprintf(stderr, "(GetTaylor): nTaylor %i, curNode: %p, left: %p, right: %p\n",
+                    nTaylor, curNode, curNode->left, curNode->right));
+
+    for (int i = 1; i < nTaylor; i++) {
+        ADD(curNode->right, curNode);
+
+        ON_DEBUG(fprintf(stderr, "(GetTaylor) curNode: %p, left: %p, right: %p\n",
+                                  curNode, curNode->left, curNode->right));
+        
+        curNode = curNode->right;
+        
+        // exit(0);
+        MUL(curNode->left, curNode);
+
+        Calculate(diffTree.root, x0, &y);
+
+        CONST(curNode->left->left, y, curNode->left);
+
+        DIV(curNode->left->right, curNode->left);
+
+        POW(curNode->left->right->left, curNode->left->right);
+
+        SUB(curNode->left->right->left->left, curNode->left->right->left);
+
+        VAR(curNode->left->right->left->left->left, "x", curNode->left->right->left->left);
+
+        CONST(curNode->left->right->left->left->right, x0, curNode->left->right->left->left);
+
+        CONST(curNode->left->right->left->right, i, curNode->left->right->left);
+
+        fact *= i;
+
+        CONST(curNode->left->right->right, fact, curNode->left->right);
+
+        Diff(diffTree.root, &diffTree.root);
+    }
+
+    CONST(curNode->right, 0, curNode);
+
+    *ptrRes = resTree;
+
+    fprintf(stderr, "(GetTaylor): resTree.root: %p, left: %p, right: %p\n",
+         resTree.root, resTree.root->left, resTree.root->right);
 
     return OK;
 }
