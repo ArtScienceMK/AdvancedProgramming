@@ -4,7 +4,7 @@
 #ifdef MAINFILE
     #define EXTERN
 #else
-    #define EXTERN extern
+    #define EXTERN      extern
 #endif
 
 enum ERROR_STATUSES {
@@ -79,7 +79,8 @@ enum ERROR_STATUSES {
     UNKNOWN_BINARY_OP                    = 68,
     MATH_DOMAIN_ERROR                    = 69,     
     UNKNOWN_EXTENSION                    = 70,  
-    DIFF_INPUT_ERROR                     = 71,              
+    DIFF_INPUT_ERROR                     = 71, 
+    DIFF_MENU_INPUT_ERROR                = 72,
 };
 
 EXTERN const char* GetErrorString(ERROR_STATUSES errorStatus);

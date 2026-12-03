@@ -212,6 +212,9 @@ const char* GetErrorString(ERROR_STATUSES errorStatus) {
         case DIFF_INPUT_ERROR:
             return "Got incorrect user input in differentiator!\n";
 
+        case DIFF_MENU_INPUT_ERROR:
+            return "Got an incorrect menu option in differentiator!\n";
+
         default:
             return "Unknown error status!\n";
     }

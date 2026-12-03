@@ -82,16 +82,6 @@ ERROR_STATUSES GenerateDotFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBuffe
 ERROR_STATUSES GenerateTexFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize);
 ERROR_STATUSES GenerateDumpFilename(char** ptrFilename, EXTENSIONS extension);
 
-ERROR_STATUSES ClearLine(char* line);
-ERROR_STATUSES AddLine(     char* buffer, size_t* ptrBufferSize, const char* toAdd);
-ERROR_STATUSES AddLineClean(char* buffer, size_t* ptrBufferSize,       char* toAdd);
-
-ERROR_STATUSES StringToDouble(char* curLine, TreeElement_t* ptrRes);
-
-ERROR_STATUSES UnlinkFile(const char* filename);
-
-ERROR_STATUSES WriteBufferToFile(const char* filename, char* buffer, size_t bufferSize);
-
 ERROR_STATUSES GenerateTreeFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize);
 ERROR_STATUSES SaveTree(        Tree* ptrTree);
 ERROR_STATUSES LoadTree(        Tree* ptrTree);
@@ -102,7 +92,6 @@ ERROR_STATUSES ReadFileReady(const char* filename, char*  buffer,    size_t* ptr
 ERROR_STATUSES GetFileSize(int fileDesc, size_t* ptrFileSize);
 
 ERROR_STATUSES CropLastChar(char* curLine, size_t* ptrCurLineInd);
-ERROR_STATUSES GetVizLen(   char* curLine, size_t* res);
 
 ERROR_STATUSES PrintOpType(OP_TYPES opType,     char** ptrBuffer, size_t* ptrBufferSize);
 ERROR_STATUSES PrintDouble(double value, char** ptrBuffer, size_t* ptrBufferSize);
@@ -115,5 +104,13 @@ ERROR_STATUSES SwapChildren(Node** node);
 
 ERROR_STATUSES TreeTexDump(     Tree* ptrTree);
 ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine);
+
+ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step);
+ERROR_STATUSES GenerateGraphicFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize,
+                                   double xL, double xR, double step);
+
+ERROR_STATUSES GetGraphicPoints(Node* node, char* buffer, size_t* ptrBufferSize, 
+                                char* curLine, double xL, double xR, double step);
+ERROR_STATUSES Calculate(Node* node, double x, double* ptrY);
 
 #endif /*  TREE_H  */

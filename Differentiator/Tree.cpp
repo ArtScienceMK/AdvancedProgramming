@@ -27,7 +27,7 @@
 #include "MyError.h"
 #include "MyAssert.h"
 #include "Tree.h"
-#include "MyString.h"
+#include "Lib.h"
 
 #define ADD_LINE_CHECK ASSERT(AddLineErrorStatus == OK, GetErrorString(AddLineErrorStatus), AddLineErrorStatus);
 
@@ -67,6 +67,9 @@ const char* TexDumpExtension = ".tex";
 const int   TexFileSize      = 30000;
 const int MaxTexLineSize     = 300;
 
+const char* DatFilename      = "GraphicData.dat";
+const int   DatFileSize      = 10000;
+const int MaxDatLineSize     = 300;
 
 const int MaxObjectLineSize  = 30;
 const int MaxDefLineSize     = 600;
@@ -81,7 +84,7 @@ const char* TexFileTemplate = "TexHeader.tex";
 
 const char* DotSystemCallTemplate = "dot dot.txt -Tpng -o ";
 const char* TexSystemCallTemplate = "pdflatex -jobname=";
-
+const char* PlotSystemCallLine   = "gnuplot -p -e \"set autoscale; plot 'GraphicData.dat' using 1:2\"\n";
 
 // int main() {    
 //     StartUserCycle();
@@ -1633,3 +1636,167 @@ ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
 
     return OK;
 }
+
+ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step) {    
+    char* buffer     = NULL;
+    size_t bufferInd = 0;
+
+    ERROR_STATUSES ErrorStatusMacros = OK;
+
+    RUN_SAFE(GenerateGraphicFile(ptrTree, &buffer, &bufferInd, xL, xR, step));
+
+    RUN_SAFE(UnlinkFile(DatFilename));
+    
+    RUN_SAFE(WriteBufferToFile(DatFilename, buffer, bufferInd));
+        
+    // exit(0);
+
+    int SystemCallErrorStatus = system(PlotSystemCallLine);
+
+    ASSERT(SystemCallErrorStatus == 0, GetErrorString(SYSTEM_CALL_ERROR), SYSTEM_CALL_ERROR);
+
+    free(buffer);
+
+    return OK;
+}
+
+ERROR_STATUSES GenerateGraphicFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize, double xL, double xR, double step) {
+    ASSERT(ptrTree      != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrBuffer    != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrBufferSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    fprintf(stderr, "(GenerateGraphicFile): started\n");
+
+    ERROR_STATUSES ErrorStatusMacros = OK;
+
+    RUN_SAFE(TreeVerify(ptrTree));
+
+    char* buffer = (char*)calloc(DatFileSize, sizeof(buffer[0]));
+    
+    ASSERT(buffer != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+    
+    size_t bufferInd = 0;
+
+    char* curLine = (char*)calloc(MaxDatLineSize, sizeof(curLine[0]));
+   
+    ASSERT(curLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+
+    RUN_SAFE(GetGraphicPoints(ptrTree->root, buffer, &bufferInd, curLine, xL, xR, step));    
+
+    *ptrBuffer     = buffer;
+    *ptrBufferSize = bufferInd;
+
+    fprintf(stderr, "(GenerateGraphicFile): buffer: <%s>, buffer size: %zu\n", 
+                     buffer, bufferInd);
+
+    fprintf(stderr, "(GenerateGraphicFile): ended\n");
+
+    return OK;
+}
+
+ERROR_STATUSES GetGraphicPoints(Node* node, char* buffer, size_t* ptrBufferSize,
+                                char* curLine, double xL, double xR, double step) {
+    double y = 0;
+
+    static ERROR_STATUSES ErrorStatusMacros = OK;
+
+    sprintf(curLine, "x\ty\n");
+    RUN_SAFE(AddLineClean(buffer, ptrBufferSize, curLine));
+
+    for (double x = xL; x < xR; x += step) {
+        RUN_SAFE(Calculate(node, x, &y));
+        
+        sprintf(curLine, "%lg\t %lg\n", x, y);
+
+        fprintf(stderr, "(GetGraphicPoints): got point(%lg, %lg)\n", x, y);
+        fprintf(stderr, "(GetGraphicPoints): curLine<%s>\n", curLine);
+
+        RUN_SAFE(AddLineClean(buffer, ptrBufferSize, curLine));
+    }
+
+    fprintf(stderr, "(GetGraphicPoints): buffer after ALL calculations: <%s>, buffer size: %zu\n", 
+                    buffer, *ptrBufferSize);
+
+    return OK;
+}
+
+ERROR_STATUSES Calculate(Node* node, double x, double* ptrY) {
+    //  assuming that all variables are X, and we got X value, have to find result of tree
+    int syntaxGroup = 0;
+
+    static ERROR_STATUSES ErrorStatusMacros = OK;
+
+    switch (node->nodeType) {
+        case (CONST): {
+            *ptrY = node->value;
+            return OK;       
+        }
+        case (OP): {
+            switch (node->opType) {
+                case OP_ADD: syntaxGroup = 1; break;
+                case OP_SUB: syntaxGroup = 1; break;
+                case OP_MUL: syntaxGroup = 1; break;
+                case OP_DIV: syntaxGroup = 1; break;
+                case OP_POW: syntaxGroup = 1; break;
+                case OP_LOG: syntaxGroup = 1; break;
+                default:     syntaxGroup = 2; break;
+            }
+            break;
+        }
+        case (VAR): {
+            *ptrY = x;
+            return OK;
+        } 
+        default: 
+            return UNKNOWN_NODE_TYPE;
+    }
+
+    double y1 = 0, y2 = 0;
+
+    switch (syntaxGroup) {
+        case 1: {
+            ASSERT(node->left && node->right, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+            RUN_SAFE(Calculate(node->left, x, &y1));
+            
+            RUN_SAFE(Calculate(node->right, x, &y2));
+
+            switch (node->opType) {
+                case (OP_ADD): *ptrY = y1 + y2; break;
+                case (OP_SUB): *ptrY = y1 - y2; break;
+                case (OP_MUL): *ptrY = y1 * y2; break;
+                case (OP_DIV): *ptrY = y1 / y2; break;
+                case (OP_POW): *ptrY = pow(y1, y2); break;
+                case (OP_LOG): *ptrY = log(y2) / log(y1); break;
+                default: return UNKNOWN_OP_TYPE;
+            }
+            break;
+        }   
+        case 2: {
+            ASSERT(node->left, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+            RUN_SAFE(Calculate(node->left, x, &y1));
+
+            switch (node->opType) {
+                case (OP_SIN): *ptrY = sin(y1); break;
+                case (OP_COS): *ptrY = cos(y1); break;
+                case (OP_TG ): *ptrY = tan(y1); break;
+                case (OP_CTG): *ptrY = 1 / tan(y1); break;
+                case (OP_ARCSIN): *ptrY = asin(y1); break;
+                case (OP_ARCCOS): *ptrY = acos(y1); break;
+                case (OP_ARCTG):  *ptrY = atan(y1); break;
+                case (OP_ARCCTG): *ptrY = atan2(1.0, y1); break;
+                case (OP_SH):     *ptrY = sinh(y1); break;
+                case (OP_CH):     *ptrY = cosh(y1); break;
+                case (OP_TH):     *ptrY = tanh(y1); break;
+                default: return UNKNOWN_OP_TYPE;
+            }
+            break;
+        }
+        default:
+            return UNKNOWN_OP_TYPE;
+    }
+
+    return OK;
+}
+

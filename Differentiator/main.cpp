@@ -17,8 +17,6 @@
     sourceLocation.line = __LINE__;\
     sourceLocation.name = strdup(STRINGIFY(varName));
 
-#define RUN_SAFE(...) ERROR_STATUSES ErrorStatus = (VA_ARGS);\
-                      ASSERT(ErrorStatus == OK, GetErrorString(ErrorStatus), ErrorStatus);
 
 #define CHECK_CREATE ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),\
                             NodeCreateErrorStatus)
@@ -84,12 +82,14 @@
 
 #include "MyError.h"
 #include "MyAssert.h"
-
 #include "Tree.h"
+#include "Lib.h"
 
 const double e   = exp(1);
 
 const double eps = 1e-5;
+
+const int MaxInputLineSize = 30;
 
 ERROR_STATUSES Diff(        Node* node, Node** ptrRes);
 
@@ -123,7 +123,7 @@ ERROR_STATUSES FoldConst(   Node** ptrNode);
 
 ERROR_STATUSES StartUserCycle(void);
 
-ERROR_STATUSES Sketch(      Node* node);
+ERROR_STATUSES GetNDerivative(Tree* ptrTree, Tree* ptrRes);
 
 bool IsEqual(double val1, double val2);
 
@@ -136,7 +136,7 @@ ERROR_STATUSES Diff(Node* node, Node** ptrRes) {
     ASSERT(node   != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(ptrRes != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
-    fprintf(stderr, "(Diff): node: %p, ptrRes: %p\n", node, ptrRes);
+    ON_DEBUG(fprintf(stderr, "(Diff): node: %p, ptrRes: %p\n", node, ptrRes);)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, DiffErrorStatus = OK;
     ERROR_STATUSES NodeCopyErrorStatus = OK;
@@ -192,7 +192,7 @@ ERROR_STATUSES DiffConst(Node* node, Node** ptrRes) {
 }
 
 ERROR_STATUSES DiffVar(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): variable found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): variable found!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK;
 
@@ -204,13 +204,13 @@ ERROR_STATUSES DiffVar(Node* node, Node** ptrRes) {
     
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffOp(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): operator found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): operator found!\n");)
 
     switch (node->opType) {
         case OP_ADD: {
@@ -360,7 +360,7 @@ ERROR_STATUSES DiffOp(Node* node, Node** ptrRes) {
 }
 
 ERROR_STATUSES DiffAdd(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): + found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): + found!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -390,7 +390,7 @@ ERROR_STATUSES DiffAdd(Node* node, Node** ptrRes) {
 }
 
 ERROR_STATUSES DiffSub(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): - found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): - found!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -406,7 +406,7 @@ ERROR_STATUSES DiffSub(Node* node, Node** ptrRes) {
 
     ASSERT(DiffErrorStatus == OK, GetErrorString(DiffErrorStatus), DiffErrorStatus);
 
-    fprintf(stderr, "(Diff): leftSon: %p, rightSon: %p\n", leftSon, rightSon);
+    ON_DEBUG(fprintf(stderr, "(Diff): leftSon: %p, rightSon: %p\n", leftSon, rightSon);)
 
     NodeCreateErrorStatus = NodeCreate(&curNode, OP, OP_SUB, NAN, NULL, leftSon, rightSon, NULL);
 
@@ -414,13 +414,13 @@ ERROR_STATUSES DiffSub(Node* node, Node** ptrRes) {
     
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffMul(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): + found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): * found!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -461,13 +461,13 @@ ERROR_STATUSES DiffMul(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode));
 
     return OK;
 }
 
 ERROR_STATUSES DiffDiv(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): / found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): / found!\n"));
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -528,13 +528,13 @@ ERROR_STATUSES DiffDiv(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffPow(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): ^ found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): ^ found!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -651,13 +651,13 @@ ERROR_STATUSES DiffPow(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
     
     return OK;
 }
 
 ERROR_STATUSES DiffLog(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): log found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): log found!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -678,7 +678,7 @@ ERROR_STATUSES DiffLog(Node* node, Node** ptrRes) {
 
         *ptrRes = curNode;
 
-        fprintf(stderr, "(Diff): res: %p\n", curNode);
+        ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
         return OK;
     }
@@ -741,13 +741,13 @@ ERROR_STATUSES DiffLog(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
     
     return OK;
 }
 
 ERROR_STATUSES DiffSin(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found sin!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found sin!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -803,13 +803,13 @@ ERROR_STATUSES DiffSin(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
     
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
     
     return OK;
 }
 
 ERROR_STATUSES DiffCos(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found cos!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found cos!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -880,13 +880,13 @@ ERROR_STATUSES DiffCos(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
     
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
     
     return OK;
 }
 
 ERROR_STATUSES DiffTg(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): tg found!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): tg found!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -975,15 +975,15 @@ ERROR_STATUSES DiffTg(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffCtg(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found ctg!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found ctg!\n");)
 
-        ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
+    ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
     Node* curNode = NULL;
 
@@ -1047,13 +1047,13 @@ ERROR_STATUSES DiffCtg(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffArcsin(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found arcsin!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found arcsin!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -1130,13 +1130,13 @@ ERROR_STATUSES DiffArcsin(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffArccos(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found arccos!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found arccos!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -1184,13 +1184,13 @@ ERROR_STATUSES DiffArccos(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffArctg(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found arctg!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found arctg!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -1244,13 +1244,13 @@ ERROR_STATUSES DiffArctg(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffArcctg(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found arcctg!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found arcctg!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -1288,13 +1288,13 @@ ERROR_STATUSES DiffArcctg(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffSh(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found sh!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found sh!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -1340,13 +1340,13 @@ ERROR_STATUSES DiffSh(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffCh(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found ch!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found ch!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -1392,13 +1392,13 @@ ERROR_STATUSES DiffCh(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
 
 ERROR_STATUSES DiffTh(Node* node, Node** ptrRes) {
-    fprintf(stderr, "(Diff): found th!\n");
+    ON_DEBUG(fprintf(stderr, "(Diff): found th!\n");)
 
     ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
@@ -1450,7 +1450,7 @@ ERROR_STATUSES DiffTh(Node* node, Node** ptrRes) {
 
     *ptrRes = curNode;
 
-    fprintf(stderr, "(Diff): res: %p\n", curNode);
+    ON_DEBUG(fprintf(stderr, "(Diff): res: %p\n", curNode);)
 
     return OK;
 }
@@ -1464,8 +1464,8 @@ ERROR_STATUSES FoldConst(Node** ptrNode) {
         return OK;
     }
 
-    fprintf(stderr, "(FoldConst): started in ptrNode: %p, node has type: %c, op type: %c, value: %lf, varName: <%s>, left: %p, right: %p\n",
-                     ptrNode, node->nodeType, node->opType, node->value, node->varName, node->left, node->right);
+    ON_DEBUG(fprintf(stderr, "(FoldConst): started in ptrNode: %p, node has type: %c, op type: %c, value: %lf, varName: <%s>, left: %p, right: %p\n",
+                     ptrNode, node->nodeType, node->opType, node->value, node->varName, node->left, node->right);)
 
     ERROR_STATUSES FoldConstErrorStatus = OK;
 
@@ -1552,89 +1552,122 @@ ERROR_STATUSES FoldConst(Node** ptrNode) {
                NodeReplaceErrorStatus);
     }
     
-    fprintf(stderr, "(FoldConst): ended in ptrNode: %p\n", ptrNode);
+    ON_DEBUG(fprintf(stderr, "(FoldConst): ended in ptrNode: %p\n", ptrNode);)
 
     return OK;
 }  
 
 ERROR_STATUSES StartUserCycle() {
+    ERROR_STATUSES ErrorStatusMacros = OK;
+
     Tree tree = {};
 
     LoadTree(&tree);
 
-    Sketch(&tree);
+    Tree diffTree = {};
+    RUN_SAFE(TreeInit(&diffTree));
 
-    // Tree diffTree = {};
-    // TreeInit(&diffTree);
+    printf("Будь как дома путник, я ни в чём не откажу!\n");
+    printf("Как взять производную, коль желаешь расскажу!\n");
+    printf("Сколько раз спрашивать меня будешь?\n");
 
-    // int nDiff = 0;
+    int nQueries = 0;
 
-    // printf("Введите порядок производной: ");
+    if (!scanf("%d", &nQueries) || nQueries <= 0) {
+        printf("Ты не так ввёл число, пока\n");
+        return OK;
+    }
 
-    // if (!scanf("%i", &nDiff)) {
-    //     printf("Число введено некорректно\n");
-    //     return DIFF_INPUT_ERROR;
-    // }
+    char* inputLine = (char*)calloc(MaxInputLineSize, sizeof(*inputLine));
 
-    // TreeVizDump(&tree); 
+    ASSERT(inputLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
 
-    // TreeTexDump(&tree); 
+    size_t inputLineSize = MaxInputLineSize;
+    size_t inputLineInd  = 0;
 
+    for (int i = 0; i < nQueries; i++) {
+        printf("Что желаешь?\n");
+        printf("[В]зять производную, [Н]ачертить график\n");
 
-    // ERROR_STATUSES DiffErrorStatus = OK;
+        ClearLine(inputLine);
+        inputLineInd = 0;
 
-    // DiffErrorStatus = Diff(tree.root, &(diffTree.root));
+        if ((inputLineInd = getline(&inputLine, &inputLineSize, stdin)) == -1) {
+            printf("Ты не так ввёл символ, пока\n");
+            return DIFF_MENU_INPUT_ERROR;
+        } 
 
-    // CHECK_DIFF
+        CropLastChar(inputLine, &inputLineInd);
 
-    // for (int i = 0; i < nDiff; i++) {
-    //     FoldConst(&(diffTree.root));
+        ON_DEBUG(fprintf(stderr, "string after cropping: <%s>\n", inputLine);)
 
-    //     TreeVizDump(&diffTree); 
+        if (strcmp(inputLine, "В") == 0) {
+            GetNDerivative(&tree, &diffTree);
 
-    //     TreeTexDump(&diffTree); 
+            RUN_SAFE(TreeTexDump(&diffTree));
+        }
+        else if (strcmp(inputLine, "Н") == 0) {
+            printf("Что чертим?\n");
+            printf("[И]сходная функция, [П]роизводная\n");
+            
+            ClearLine(inputLine);
+            inputLineInd = 0;
+            
+            if ((inputLineInd = getline(&inputLine, &inputLineSize, stdin)) == -1) {
+                printf("Ты не так ввёл символ, пока\n");
+                return DIFF_MENU_INPUT_ERROR;
+            }
 
-    //     Diff(diffTree.root, &(diffTree.root));
-    // }
+            CropLastChar(inputLine, &inputLineInd);
 
+            if (strcmp(inputLine, "И") == 0) {
+                RUN_SAFE(Sketch(&tree, 0, 2, 0.01));
+            } 
+            else if (strcmp(inputLine, "П") == 0) {
+                printf("Я тебя съем!\n");
+                continue;
+            } 
+            else {
+                return DIFF_MENU_INPUT_ERROR;
+            }
+        }
+        else {
+            printf("Введена неизвестная опция... Не зли меня...\n");
+        }
+    }
 
-    // ERROR_STATUSES FoldConstErrorStatus = FoldConst(&diffTree.root);
-    
-    // ASSERT(FoldConstErrorStatus == OK, GetErrorString(FoldConstErrorStatus), 
-    //        FoldConstErrorStatus);
-    // fprintf(stderr, "diffTree.root: %p\n", diffTree.root);
-
-    // TreeVizDump(&diffTree); 
-
-    // SaveTree(&diffTree);
-
-    TreeDestroy(&tree);
-    // TreeDestroy(&diffTree);
+    RUN_SAFE(TreeDestroy(&tree));
+    RUN_SAFE(TreeDestroy(&diffTree));
 
     return OK;
 }
 
-ERROR_STATUSES Sketch(Node* node, double xL, double xR, double step) {
-    double y = 0;
-    
-    char* buffer = (char*) calloc(MaxGraphicFileSize, sizeof(buffer[0]));
-
-    ASSERT(buffer != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
-
-
-    char* curLine = (char*) calloc(MaxGraphicLineSize, sizeof(curLine[0]));
-
-    ASSERT(curLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
-
-    for (double x = xL; x < xR; x += step) {
-        Calculate(node, x, &y);
-        
-        sprintf(curLine, "%lg %lg\n", x, y);
-
-        ADD_LINE_CLEAN()
-    }
-}
-
 bool IsEqual(double val1, double val2) {
     return fabs(val1 - val2) < eps;
+}
+
+ERROR_STATUSES GetNDerivative(Tree* ptrTree, Tree* ptrRes) {
+    ERROR_STATUSES ErrorStatusMacros = OK;
+    
+    int nDiff = 0;
+    
+    printf("Введите порядок производной: ");
+
+    if (!scanf("%i", &nDiff)) {
+        printf("Ты не так ввёл число, пока\n");
+        return DIFF_INPUT_ERROR;
+    }
+
+    Tree diffTree = {};
+    TreeInit(&diffTree);
+
+    RUN_SAFE(Diff(ptrTree->root, &(diffTree.root)));            
+
+    for (int i = 1; i < nDiff; i++) {
+        RUN_SAFE(Diff(diffTree.root, &(diffTree.root)));            
+    }
+
+    *ptrRes = diffTree; 
+
+    return OK;
 }
