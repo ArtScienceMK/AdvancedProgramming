@@ -1575,12 +1575,14 @@ ERROR_STATUSES StartUserCycle() {
         return OK;
     }
 
+    ON_DEBUG(fprintf(stderr, "nQueries: %i\n", nQueries));
+
     char* inputLine = (char*)calloc(MaxInputLineSize, sizeof(*inputLine));
 
     ASSERT(inputLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
 
     size_t inputLineSize = MaxInputLineSize;
-    size_t inputLineInd  = 0;
+    size_t inputLineInd  = getline(&inputLine, &inputLineSize, stdin); // сброс \n при вводе числа запросов
 
     for (int i = 0; i < nQueries; i++) {
         printf("Что желаешь?\n");
@@ -1626,7 +1628,7 @@ ERROR_STATUSES StartUserCycle() {
                 RUN_SAFE(Sketch(&diffTree, 0, 2, 0.01));
             } 
             else if (strcmp(inputLine, "Т") == 0) {
-                RUN_SAFE(GetTaylor(&tree, &diffTree, 0));
+                RUN_SAFE(GetTaylor(&tree, &diffTree, 1));
 
                 RUN_SAFE(Sketch(&diffTree, 0, 2, 0.01));
             } 
@@ -1636,7 +1638,7 @@ ERROR_STATUSES StartUserCycle() {
                 RUN_SAFE(GetNDerivative(&tree, &diffTree));
                 RUN_SAFE(Sketch(&diffTree, 0, 2, 0.01));
 
-                RUN_SAFE(GetTaylor(&tree, &diffTree, 0));
+                RUN_SAFE(GetTaylor(&tree, &diffTree, 1));
                 RUN_SAFE(Sketch(&diffTree, 0, 2, 0.01));
             }
             else {
