@@ -137,14 +137,14 @@ int main() {
 
     // LoadTree(&tree);
 
-    // Tree diffTree = {};
-    // RUN_SAFE(TreeInit(&diffTree));
+    // // Tree diffTree = {};
+    // // RUN_SAFE(TreeInit(&diffTree));
 
-    // RUN_SAFE(GetTaylor(&tree, &diffTree, 0));
+    // // RUN_SAFE(GetTaylor(&tree, &diffTree, 0));
 
-    // TreeVizDump(&tree);
+    // // TreeVizDump(&tree);
 
-    // TreeVizDump(&diffTree);
+    // TreeTexDump(&tree);
 
     return 0;
 }
@@ -553,16 +553,14 @@ ERROR_STATUSES DiffDiv(Node* node, Node** ptrRes) {
 ERROR_STATUSES DiffPow(Node* node, Node** ptrRes) {
     ON_DEBUG(fprintf(stderr, "(Diff): ^ found!\n");)
 
-    ERROR_STATUSES NodeCreateErrorStatus = OK, NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
+    ERROR_STATUSES ErrorStatusMacros = OK, NodeCreateErrorStatus = OK,
+                   NodeCopyErrorStatus = OK, DiffErrorStatus = OK;
 
     Node* curNode = NULL;
 
     if (node->left->nodeType == CONST) {
         if (node->right->nodeType == CONST) {
-            ERROR_STATUSES DiffConstErrorStatus = DiffConst(node, ptrRes);
-
-            ASSERT(DiffConstErrorStatus == OK, GetErrorString(DiffConstErrorStatus), 
-                   DiffConstErrorStatus);
+            RUN_SAFE(DiffConst(node, ptrRes));
 
             return OK;
         } 
@@ -571,30 +569,26 @@ ERROR_STATUSES DiffPow(Node* node, Node** ptrRes) {
             
             Node* CP = NULL;
             
-            NodeCopyErrorStatus = NodeCopy(&CP, node);
-
-            ASSERT(NodeCopyErrorStatus == OK, GetErrorString(NodeCopyErrorStatus), 
-                    NodeCopyErrorStatus);
+            RUN_SAFE(NodeCopy(&CP, node));
 
             curNode->left = CP;
             CP->parent    = curNode;
 
-            NodeCreateErrorStatus = NodeCreate(&curNode->right, OP, OP_LOG, NAN, NULL, NULL, NULL, NULL);
-        
-            ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),
-                    NodeCreateErrorStatus);
-                
-            NodeCreateErrorStatus = NodeCreate(&curNode->right->left, CONST, EMPTY_OP, node->left->value, 
-                                                NULL, NULL, NULL, curNode->right);
-        
-            ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),
-                    NodeCreateErrorStatus);
+            MUL(curNode->right, curNode);
 
-            NodeCreateErrorStatus = NodeCreate(&curNode->right->right, CONST, EMPTY_OP, e, 
-                                                NULL, NULL, NULL, curNode->right);
-        
-            ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),
-                    NodeCreateErrorStatus);
+            RUN_SAFE(NodeCreate(&curNode->right->right, OP, OP_LOG, NAN, NULL, NULL, NULL, NULL));
+
+            RUN_SAFE(NodeCreate(&curNode->right->right->left, CONST, EMPTY_OP, node->left->value, 
+                                                NULL, NULL, NULL, curNode->right->right));
+            
+            RUN_SAFE(NodeCreate(&curNode->right->right->right, CONST, EMPTY_OP, e, 
+                                                NULL, NULL, NULL, curNode->right->right)); 
+                           
+            Node* DI = NULL;
+
+            RUN_SAFE(Diff(node->right, &DI));
+
+            curNode->right->left = DI;
         }
     } 
     else {
@@ -603,66 +597,52 @@ ERROR_STATUSES DiffPow(Node* node, Node** ptrRes) {
             
             Node* CR = NULL;
 
-            NodeCopyErrorStatus = NodeCopy(&CR, node->right);
-
-            ASSERT(NodeCopyErrorStatus == OK, GetErrorString(NodeCopyErrorStatus), 
-                    NodeCopyErrorStatus);
+            RUN_SAFE(NodeCopy(&CR, node->right));
 
             curNode->left = CR;
             CR->parent    = curNode;
 
+            MUL(curNode->right, curNode)
+
             Node* CP = NULL;
 
-            NodeCopyErrorStatus = NodeCopy(&CP, node);
-
-            ASSERT(NodeCopyErrorStatus == OK, GetErrorString(NodeCopyErrorStatus), 
-                    NodeCopyErrorStatus);
+            RUN_SAFE(NodeCopy(&CP, node));
 
             CP->right->value -= 1;
 
-            curNode->right = CP;
-            CP->parent     = curNode;
+            curNode->right->left = CP;
+            CP->parent           = curNode->right;
+
+            Node* DI = NULL;
+
+            RUN_SAFE(Diff(node->left, &DI));
+
+            curNode->right->right = DI;
+            DI->parent            = curNode->right;
         } 
         else {
             MUL(curNode, NULL);
 
             Node* CP = NULL;
 
-            NodeCopyErrorStatus = NodeCopy(&CP, node);
-
-            ASSERT(NodeCopyErrorStatus == OK, GetErrorString(NodeCopyErrorStatus), 
-                    NodeCopyErrorStatus);
+            RUN_SAFE(NodeCopy(&CP, node));
 
             curNode->left = CP;
             CP->parent    = curNode;
 
-            NodeCreateErrorStatus = NodeCreate(&curNode->right, OP, OP_ADD, NAN, NULL, NULL, NULL, curNode);
+            RUN_SAFE(NodeCreate(&curNode->right, OP, OP_ADD, NAN, NULL, NULL, NULL, curNode));
         
-            ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),
-                    NodeCreateErrorStatus);
+            RUN_SAFE(NodeCreate(&curNode->right->left, OP, OP_LOG, NAN, NULL, NULL, NULL, curNode->right));
+        
+            RUN_SAFE(NodeCreate(&curNode->right->left->left, VAR, EMPTY_OP, NAN, node->left->varName,
+                                                NULL, NULL, curNode->right->left));
+        
+            RUN_SAFE(NodeCreate(&curNode->right->left->right, CONST, EMPTY_OP, e, NULL, NULL, NULL, 
+                                                curNode->right->left));
+        
+            RUN_SAFE(NodeCreate(&curNode->right->right, CONST, EMPTY_OP, 1, NULL, NULL, NULL, 
+                                                curNode->right));
 
-            NodeCreateErrorStatus = NodeCreate(&curNode->right->left, OP, OP_LOG, NAN, NULL, NULL, NULL, curNode->right);
-        
-            ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),
-                    NodeCreateErrorStatus);
-
-            NodeCreateErrorStatus = NodeCreate(&curNode->right->left->left, VAR, EMPTY_OP, NAN, node->left->varName,
-                                                NULL, NULL, curNode->right->left);
-        
-            ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),
-                    NodeCreateErrorStatus);
-
-            NodeCreateErrorStatus = NodeCreate(&curNode->right->left->right, CONST, EMPTY_OP, e, NULL, NULL, NULL, 
-                                                curNode->right->left);
-        
-            ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),
-                    NodeCreateErrorStatus);
-
-            NodeCreateErrorStatus = NodeCreate(&curNode->right->right, CONST, EMPTY_OP, 1, NULL, NULL, NULL, 
-                                                curNode->right);
-        
-            ASSERT(NodeCreateErrorStatus == OK, GetErrorString(NodeCreateErrorStatus),
-                    NodeCreateErrorStatus);
         }
     }
 
@@ -1683,6 +1663,8 @@ ERROR_STATUSES GetNDerivative(Tree* ptrTree, Tree* ptrRes) {
     
     int nDiff = 0;
     
+    ON_DEBUG(fprintf(stderr, "(GetNDerivative): started \n");)
+
     printf("Введите порядок производной: ");
 
     if (!scanf("%i", &nDiff)) {
@@ -1690,14 +1672,22 @@ ERROR_STATUSES GetNDerivative(Tree* ptrTree, Tree* ptrRes) {
         return DIFF_INPUT_ERROR;
     }
 
+    if (nDiff == 0) {
+        *ptrRes = *ptrTree;
+        return OK; 
+    }
+
     Tree diffTree = {};
     RUN_SAFE(TreeInit(&diffTree));
+
 
     RUN_SAFE(Diff(ptrTree->root, &(diffTree.root)));            
 
     for (int i = 1; i < nDiff; i++) {
         RUN_SAFE(Diff(diffTree.root, &(diffTree.root)));            
     }
+
+    RUN_SAFE(FoldConst(&diffTree.root));
 
     *ptrRes = diffTree; 
 

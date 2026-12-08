@@ -1425,7 +1425,7 @@ ERROR_STATUSES GenerateTexFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBuffe
     //     fprintf(stderr, "(GenerateTexFile): buffer[%i]: <%c>\n", i + bufferInd, buffer[i + bufferInd]);
     // }
 
-    sprintf(curLine, "\n\\end{align*}\n\n\\end{document}\n");
+    sprintf(curLine, "\n\\end{dmath*}\n\n\\end{document}\n");
 
     // fprintf(stderr, "(GenerateTexFile) AFTER SPRINTF next %i bytes of buffer\n", 20);
 
@@ -1462,8 +1462,10 @@ ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
     
     // fprintf(stderr, "(RecNodeTexDump): curBuffer <%s> having size %zu \n", buffer, *ptrBufferInd);
                     
-    sprintf(curLine, "(");
-    fprintf(stderr, "(RecNodeTexDump): wanna print <%s> \n", curLine);
+    if (ptrNode->nodeType == OP) {
+        sprintf(curLine, "(");
+        fprintf(stderr, "(RecNodeTexDump): wanna print <%s> \n", curLine);
+    }
 
     size_t curLineInd = 0;
 
@@ -1625,8 +1627,11 @@ ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
             return UNKNOWN_NODE_TYPE;
         }
     }
-    sprintf(curLine, ") ");
-    fprintf(stderr, "(RecNodeTexDump): wanna print <%s> \n", curLine); 
+
+    if (ptrNode->nodeType == OP) {
+        sprintf(curLine, ") ");
+        fprintf(stderr, "(RecNodeTexDump): don't wanna print <%s> \n", curLine); 
+    }
 
     ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine);
 
