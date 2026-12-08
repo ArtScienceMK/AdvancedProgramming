@@ -84,7 +84,7 @@ const char* TexFileTemplate = "TexHeader.tex";
 
 const char* DotSystemCallTemplate = "dot dot.txt -Tpng -o ";
 const char* TexSystemCallTemplate = "pdflatex -jobname=";
-const char* PlotSystemCallLine   = "gnuplot -p -e \"set autoscale; plot 'GraphicData.dat' using 1:2\"\n";
+const char* PlotSystemCallLine   = "gnuplot -p -e \"set autoscale; plot 'GraphicData.dat' using 1:2 with lines\"\n";
 
 // int main() {    
 //     StartUserCycle();
@@ -1642,11 +1642,9 @@ ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
     return OK;
 }
 
-ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step) {    
+ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step, const char* title) {    
     char* buffer     = NULL;
     size_t bufferInd = 0;
-
-    ERROR_STATUSES ErrorStatusMacros = OK;
 
     RUN_SAFE(GenerateGraphicFile(ptrTree, &buffer, &bufferInd, xL, xR, step));
 
@@ -1671,8 +1669,6 @@ ERROR_STATUSES GenerateGraphicFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrB
     ASSERT(ptrBufferSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
     fprintf(stderr, "(GenerateGraphicFile): started\n");
-
-    ERROR_STATUSES ErrorStatusMacros = OK;
 
     RUN_SAFE(TreeVerify(ptrTree));
 
@@ -1703,8 +1699,6 @@ ERROR_STATUSES GetGraphicPoints(Node* node, char* buffer, size_t* ptrBufferSize,
                                 char* curLine, double xL, double xR, double step) {
     double y = 0;
 
-    static ERROR_STATUSES ErrorStatusMacros = OK;
-
     sprintf(curLine, "x\ty\n");
     RUN_SAFE(AddLineClean(buffer, ptrBufferSize, curLine));
 
@@ -1728,8 +1722,6 @@ ERROR_STATUSES GetGraphicPoints(Node* node, char* buffer, size_t* ptrBufferSize,
 ERROR_STATUSES Calculate(Node* node, double x, double* ptrY) {
     //  assuming that all variables are X, and we got X value, have to find result of tree
     int syntaxGroup = 0;
-
-    static ERROR_STATUSES ErrorStatusMacros = OK;
 
     switch (node->nodeType) {
         case (CONST): {

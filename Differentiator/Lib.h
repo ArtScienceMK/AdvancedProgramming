@@ -9,8 +9,8 @@
 
 // EXTERN_TYPE(ERROR_STATUSES) ErrorStatusGlob = OK;
 
-#define RUN_SAFE(...) ErrorStatusMacros = (__VA_ARGS__);\
-                    ASSERT(ErrorStatusMacros == OK, GetErrorString(ErrorStatusMacros), ErrorStatusMacros);
+#define RUN_SAFE(...) do {ERROR_STATUSES ErrorStatusMacros = (__VA_ARGS__);\
+                    ASSERT(ErrorStatusMacros == OK, GetErrorString(ErrorStatusMacros), ErrorStatusMacros);}while (0);
 
 ERROR_STATUSES ClearLine(char* line);
 ERROR_STATUSES AddLine(     char* buffer, size_t* ptrBufferSize, const char* toAdd);

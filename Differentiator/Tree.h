@@ -105,7 +105,7 @@ ERROR_STATUSES SwapChildren(Node** node);
 ERROR_STATUSES TreeTexDump(     Tree* ptrTree);
 ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine);
 
-ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step);
+ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step, const char* title);
 ERROR_STATUSES GenerateGraphicFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize,
                                    double xL, double xR, double step);
 
