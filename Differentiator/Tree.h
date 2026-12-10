@@ -76,10 +76,11 @@ ERROR_STATUSES RecNodePrint(        Node* ptrNode);
 ERROR_STATUSES RecNodePrintToLine(Node* ptrNode, char* curLine, size_t* ptrCurLineInd);
 
 ERROR_STATUSES TreeVizDump(     Tree* ptrTree);
-ERROR_STATUSES RecNodeVizDump(  Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine);
+ERROR_STATUSES RecNodeVizDump(  Node* ptrNode, char* buffer, size_t* ptrBufferInd,
+                                char* curLine, size_t* ptrCurLineInd);
 
 ERROR_STATUSES GenerateDotFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize);
-ERROR_STATUSES GenerateTexFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize);
+ERROR_STATUSES TreeDumpBuf(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize, char* curLine);
 ERROR_STATUSES GenerateDumpFilename(char** ptrFilename, EXTENSIONS extension);
 
 ERROR_STATUSES GenerateTreeFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize);
@@ -93,8 +94,8 @@ ERROR_STATUSES GetFileSize(int fileDesc, size_t* ptrFileSize);
 
 ERROR_STATUSES CropLastChar(char* curLine, size_t* ptrCurLineInd);
 
-ERROR_STATUSES PrintOpType(OP_TYPES opType,     char** ptrBuffer, size_t* ptrBufferSize);
-ERROR_STATUSES PrintDouble(double value, char** ptrBuffer, size_t* ptrBufferSize);
+ERROR_STATUSES PrintOpType(OP_TYPES opType,     char* buffer, size_t* ptrBufferSize);
+ERROR_STATUSES PrintDouble(double value, char* buffer, size_t* ptrBufferSize);
 
 ERROR_STATUSES NodeCopy(   Node** ptrRes, Node* node);
 
@@ -103,7 +104,8 @@ ERROR_STATUSES NodeReplace(Node** dest, Node* src);
 ERROR_STATUSES SwapChildren(Node** node);
 
 ERROR_STATUSES TreeTexDump(     Tree* ptrTree);
-ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine);
+ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
+                              char* curLine, size_t* ptrCurLineInd);
 
 ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step, const char* title);
 ERROR_STATUSES GenerateGraphicFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize,
@@ -112,5 +114,40 @@ ERROR_STATUSES GenerateGraphicFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrB
 ERROR_STATUSES GetGraphicPoints(Node* node, char* buffer, size_t* ptrBufferSize, 
                                 char* curLine, double xL, double xR, double step);
 ERROR_STATUSES Calculate(Node* node, double x, double* ptrY);
+
+ERROR_STATUSES Diff(        Node* node, Node** ptrRes);
+
+ERROR_STATUSES DiffConst(   Node* node, Node** ptrRes);
+ERROR_STATUSES DiffVar  (   Node* node, Node** ptrRes);
+ERROR_STATUSES DiffOp   (   Node* node, Node** ptrRes);
+
+ERROR_STATUSES DiffAdd(     Node* node, Node** ptrRes);
+ERROR_STATUSES DiffSub(     Node* node, Node** ptrRes);
+ERROR_STATUSES DiffMul(     Node* node, Node** ptrRes);
+ERROR_STATUSES DiffDiv(     Node* node, Node** ptrRes);
+
+ERROR_STATUSES DiffPow(     Node* node, Node** ptrRes);
+ERROR_STATUSES DiffLog(     Node* node, Node** ptrRes);
+
+ERROR_STATUSES DiffSin(     Node* node, Node** ptrRes);
+ERROR_STATUSES DiffCos(     Node* node, Node** ptrRes);
+ERROR_STATUSES DiffTg (     Node* node, Node** ptrRes);
+ERROR_STATUSES DiffCtg(     Node* node, Node** ptrRes);
+
+ERROR_STATUSES DiffArcsin(  Node* node, Node** ptrRes);
+ERROR_STATUSES DiffArccos(  Node* node, Node** ptrRes);
+ERROR_STATUSES DiffArctg(   Node* node, Node** ptrRes);
+ERROR_STATUSES DiffArcctg(  Node* node, Node** ptrRes);
+
+ERROR_STATUSES DiffSh(      Node* node, Node** ptrRes);
+ERROR_STATUSES DiffCh(      Node* node, Node** ptrRes);
+ERROR_STATUSES DiffTh(      Node* node, Node** ptrRes);
+
+ERROR_STATUSES FoldConst(   Node** ptrNode);
+
+bool IsEqual(double val1, double val2);
+
+ERROR_STATUSES GenerateIntroduction(char* buffer, size_t* ptrBufferInd);
+ERROR_STATUSES GenerateDerivative  (char* buffer, size_t* ptrBufferInd, char* curLine, Tree* from, Tree* to);
 
 #endif /*  TREE_H  */
