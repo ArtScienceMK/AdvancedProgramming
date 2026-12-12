@@ -23,7 +23,5 @@ ERROR_STATUSES UnlinkFile(const char* filename);
 ERROR_STATUSES WriteBufferToFile(const char* filename, char* buffer, size_t bufferSize);
 ERROR_STATUSES GetVizLen(   char* curLine, size_t* res);
 
-ERROR_STATUSES GetTaylor(Tree* ptrTree, Tree* ptrRes, double x0);
-
 
 #endif

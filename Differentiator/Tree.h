@@ -107,7 +107,7 @@ ERROR_STATUSES TreeTexDump(     Tree* ptrTree);
 ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
                               char* curLine, size_t* ptrCurLineInd);
 
-ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step, const char* title);
+ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step, const char* filename);
 ERROR_STATUSES GenerateGraphicFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSize,
                                    double xL, double xR, double step);
 
@@ -149,5 +149,8 @@ bool IsEqual(double val1, double val2);
 
 ERROR_STATUSES GenerateIntroduction(char* buffer, size_t* ptrBufferInd);
 ERROR_STATUSES GenerateDerivative  (char* buffer, size_t* ptrBufferInd, char* curLine, Tree* from, Tree* to);
+ERROR_STATUSES GenerateGraphicReport     (char* buffer, size_t* ptrBufferInd, Tree* ptrTree);
+ERROR_STATUSES GetTaylor(Tree* ptrTree, Tree* ptrRes, double x0, int nTaylor);
+ERROR_STATUSES GetImage(void);
 
 #endif /*  TREE_H  */

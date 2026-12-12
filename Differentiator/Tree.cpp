@@ -95,7 +95,7 @@ const int   TexFileSize      = 40000;
 const int MaxTexLineSize     = 300;
 
 const char* DatFilename      = "GraphicData.dat";
-const int   DatFileSize      = 10000;
+const int   DatFileSize      = 50000;
 const int MaxDatLineSize     = 300;
 
 const int MaxObjectLineSize  = 30;
@@ -111,7 +111,10 @@ const char* TexFileTemplate = "TexHeader.tex";
 
 const char* DotSystemCallTemplate = "dot dot.txt -Tpng -o ";
 const char* TexSystemCallTemplate = "pdflatex -jobname=";
-const char* PlotSystemCallLine   = "gnuplot -p -e \"set autoscale; plot 'GraphicData.dat' using 1:2 with lines\"\n";
+const char* PlotSystemCallLine   = "gnuplot -e \"set autoscale; set term pngcairo; set output 'graphic.png';\
+                                    plot 'GraphicDataF.dat' using 1:2 title 'function'          with lines,\
+                                         'GraphicDataD.dat' using 1:2 title 'derivative'        with lines,\
+                                         'GraphicDataT.dat' using 1:2 title 'Taylor polynomial' with lines,\"\n";
 
 const char* CommentsArr[] = {"Несложно заметить, что производная\n", "Очевидно, производная\n", 
                              "Проделаем эти несложные вычисления для получения производной\n", "Заметим, что производная\n"}; 
@@ -1282,6 +1285,9 @@ ERROR_STATUSES TreeTexDump(Tree* ptrTree) {
     Tree diffTree = {};
     RUN_SAFE(TreeInit(&diffTree));
 
+    Tree taylorTree = {};
+    RUN_SAFE(TreeInit(&taylorTree));
+
     fprintf(stderr, "(TreeTexDump): started, verification done succesfully!\n");
     
     char* buffer = (char*)calloc(TexFileSize, sizeof(buffer[0]));
@@ -1320,7 +1326,8 @@ ERROR_STATUSES TreeTexDump(Tree* ptrTree) {
     GenerateDerivative(buffer, &bufferInd, curLine, &diffTree, &diffTree);
 
     GenerateDerivative(buffer, &bufferInd, curLine, &diffTree, &diffTree);
-    
+
+    GenerateGraphicReport(buffer, &bufferInd, ptrTree);
 
     ADD_LINE(buffer, &bufferInd, "\\end{document}\n");
     
@@ -1604,23 +1611,28 @@ ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
     return OK;
 }
 
-ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step, const char* title) {    
+ERROR_STATUSES Sketch(Tree* ptrTree, double xL, double xR, double step, const char* filename) {    
     char* buffer     = NULL;
     size_t bufferInd = 0;
 
     RUN_SAFE(GenerateGraphicFile(ptrTree, &buffer, &bufferInd, xL, xR, step));
 
-    RUN_SAFE(UnlinkFile(DatFilename));
+    RUN_SAFE(UnlinkFile(filename));
     
-    RUN_SAFE(WriteBufferToFile(DatFilename, buffer, bufferInd));
-        
+    RUN_SAFE(WriteBufferToFile(filename, buffer, bufferInd));
+    
+    RUN_SAFE(GetImage());
     // exit(0);
 
+    free(buffer);
+
+    return OK;
+}
+
+ERROR_STATUSES GetImage() {
     int SystemCallErrorStatus = system(PlotSystemCallLine);
 
     ASSERT(SystemCallErrorStatus == 0, GetErrorString(SYSTEM_CALL_ERROR), SYSTEM_CALL_ERROR);
-
-    free(buffer);
 
     return OK;
 }
@@ -1639,13 +1651,13 @@ ERROR_STATUSES GenerateGraphicFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrB
     ASSERT(buffer != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
     
     size_t bufferInd = 0;
-
+    
     char* curLine = (char*)calloc(MaxDatLineSize, sizeof(curLine[0]));
-   
+    
     ASSERT(curLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
-
+    
     RUN_SAFE(GetGraphicPoints(ptrTree->root, buffer, &bufferInd, curLine, xL, xR, step));    
-
+    
     *ptrBuffer     = buffer;
     *ptrBufferSize = bufferInd;
 
@@ -1663,6 +1675,9 @@ ERROR_STATUSES GetGraphicPoints(Node* node, char* buffer, size_t* ptrBufferSize,
 
     size_t curLineInd = 0;
 
+    fprintf(stderr, "(GetGraphicPoints): buffer BEFORE ALL calculations: <%s>, buffer size: %zu\n", 
+                buffer, *ptrBufferSize);
+
     sprintf(curLine, "x\ty\n");
     RUN_SAFE(AddLineClean(buffer, ptrBufferSize, curLine, &curLineInd));
 
@@ -1675,6 +1690,7 @@ ERROR_STATUSES GetGraphicPoints(Node* node, char* buffer, size_t* ptrBufferSize,
         fprintf(stderr, "(GetGraphicPoints): curLine<%s>\n", curLine);
 
         RUN_SAFE(AddLineClean(buffer, ptrBufferSize, curLine, &curLineInd));
+        // exit(0);
     }
 
     fprintf(stderr, "(GetGraphicPoints): buffer after ALL calculations: <%s>, buffer size: %zu\n", 
@@ -2766,17 +2782,15 @@ ERROR_STATUSES DiffTh(Node* node, Node** ptrRes) {
     return OK;
 }
 
-ERROR_STATUSES GetTaylor(Tree* ptrTree, Tree* ptrRes, double x0) {
+ERROR_STATUSES GetTaylor(Tree* ptrTree, Tree* ptrRes, double x0, int nTaylor) {
     ERROR_STATUSES NodeCreateErrorStatus = OK;
-
-    int nTaylor = 0;
     
-    printf("Введите степень разложения: ");
+    // printf("Введите степень разложения: ");
 
-    if (!scanf("%i", &nTaylor)) {
-        printf("Ты не так ввёл число, пока\n");
-        return DIFF_INPUT_ERROR;
-    }
+    // if (!scanf("%i", &nTaylor)) {
+    //     printf("Ты не так ввёл число, пока\n");
+    //     return DIFF_INPUT_ERROR;
+    // }
 
     Tree diffTree = {};
     RUN_SAFE(TreeInit(&diffTree));
@@ -2981,6 +2995,38 @@ ERROR_STATUSES GenerateDerivative(char* buffer, size_t* ptrBufferInd, char* curL
     RUN_SAFE(TreeDumpBuf(to, &buffer, &bufferInd, curLine));
     ADD_LINE(buffer, &bufferInd, "\\end{dmath*}\n");
     
+    *ptrBufferInd = bufferInd;
+    
+    return OK;
+}
+
+ERROR_STATUSES GenerateGraphicReport(char* buffer, size_t* ptrBufferInd, Tree* ptrTree) {
+    size_t bufferInd = *ptrBufferInd;
+
+    Tree diffTree = {}, taylorTree = {};
+    
+    RUN_SAFE(TreeInit(&diffTree));
+    RUN_SAFE(TreeInit(&taylorTree));
+
+
+    Diff(ptrTree->root, &diffTree.root);
+    FoldConst(&diffTree.root);
+
+    GetTaylor(ptrTree, &taylorTree, 1.0, 2);
+
+    RUN_SAFE(Sketch(ptrTree,   0, 2, 0.001, "GraphicDataF.dat"));
+    RUN_SAFE(Sketch(&diffTree,   0, 2, 0.001, "GraphicDataD.dat"));
+    RUN_SAFE(Sketch(&taylorTree, 0, 2, 0.001, "GraphicDataT.dat"));
+
+    RUN_SAFE(GetImage());
+
+    ADD_LINE(buffer, &bufferInd, "\\begin{figure}\n");
+
+    ADD_LINE(buffer, &bufferInd, "\\centering\n");
+    ADD_LINE(buffer, &bufferInd, "\\includegraphics[scale=0.5]{graphic.png}\n");
+
+    ADD_LINE(buffer, &bufferInd, "\\end{figure}\n");
+
     *ptrBufferInd = bufferInd;
     
     return OK;

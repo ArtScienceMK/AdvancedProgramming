@@ -131,7 +131,7 @@ ERROR_STATUSES StartUserCycle() {
                 RUN_SAFE(Sketch(&diffTree, 0, 2, 0.001, "Derivative"));
             } 
             else if (strcmp(inputLine, "Т") == 0) {
-                RUN_SAFE(GetTaylor(&tree, &diffTree, 1));
+                // RUN_SAFE(GetTaylor(&tree, &diffTree, 1));
 
                 RUN_SAFE(Sketch(&diffTree, 0, 2, 0.001, "Taylor"));
             } 
@@ -141,7 +141,7 @@ ERROR_STATUSES StartUserCycle() {
                 RUN_SAFE(GetNDerivative(&tree, &diffTree));
                 RUN_SAFE(Sketch(&diffTree, 0, 2, 0.001, "Derivative"));
 
-                RUN_SAFE(GetTaylor(&tree, &diffTree, 1));
+                // RUN_SAFE(GetTaylor(&tree, &diffTree, 1));
                 RUN_SAFE(Sketch(&diffTree, 0, 2, 0.001, "Taylor"));
             }
             else {
