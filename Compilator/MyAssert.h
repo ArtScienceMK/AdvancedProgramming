@@ -1,5 +1,5 @@
-#ifndef _MY_ASSERT_H
-#define _MY_ASSERT_H
+#ifndef ASSERT_H
+#define ASSERT_H
 
 #include <stdlib.h>
 
@@ -29,7 +29,7 @@ SourceLocation GetSourceLocation(void);
 
 #ifdef DEBUG
 
-#define LOG(...) __VA_ARGS__
+#define ON_DEBUG(...) __VA_ARGS__
 
 // #define FMT(x) (#x ":" x)
 
@@ -95,4 +95,4 @@ SourceLocation GetSourceLocation(void);
 
 #endif
 
-#endif /*_MY_ASSERT_H*/
+#endif
