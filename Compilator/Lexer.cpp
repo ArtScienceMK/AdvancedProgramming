@@ -240,7 +240,7 @@ ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index) {
 
         *ptrToken += 1;
 
-        fprintf(stderr, "MOVE *ptrToken AFTER *\n");
+        fprintf(stderr, "MOVE *ptrToken AFTER */\n");
         fprintf(stderr, "*ptrToken: %p\n", *ptrToken);
         
         debugNode = (**ptrToken).node;
@@ -301,7 +301,8 @@ ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index) {
 
         LogNode(debugNode);
     }
-    else if (curNode.nodeType == CONST && curNode.opType == EMPTY_OP) {
+    else if (curNode.nodeType == CONST && curNode.opType == EMPTY_OP ||
+             curNode.nodeType == OP    &&  (curNode.opType == OP_ADD || curNode.opType == OP_SUB)) {
         RUN_SAFE(GetN(ptrToken, ptrNode, index));
     } else {
         return SyntaxError(token.row, token.pos, index);
@@ -329,18 +330,36 @@ ERROR_STATUSES GetN(Token** ptrToken, Node** ptrNode, String* index) {
     Token token = **ptrToken;
     Node  node  = *(token.node);
 
+    int sign = 1;
+
+    if (node.nodeType == OP && (node.opType == OP_ADD || node.opType == OP_SUB)) {
+        if (node.opType == OP_SUB) {
+            sign = -1;
+        }
+
+        *ptrToken += 1;
+    }
+
+    token = **ptrToken;
+    node  = *((**ptrToken).node);
+    
     if (!(node.nodeType == CONST && node.opType == EMPTY_OP)) {
         return SyntaxError(token.row, token.pos, index);
     }
 
     fprintf(ptrLog, "Just before insertion to tree token: %p\n", *ptrToken);
 
-    CONST(*ptrNode, token.node->value, NULL);
+    token.node->value *= sign;
 
-    Node debugNode = **ptrNode;
+    *ptrNode = token.node;
+    // CONST(*ptrNode, token.node->value, NULL);
 
-    fprintf(ptrLog, "Added node to tree: (type: %i, opType: %c, val: %i, varName: %p)\n",
-                     debugNode.nodeType, debugNode.opType, debugNode.value, debugNode.varName);
+    Node *debugNode = *ptrNode;
+
+    fprintf(ptrLog, "Added node to tree\n");
+
+    LogNode(debugNode);
+
     // exit(0);
     *ptrToken = *ptrToken + 1;
 

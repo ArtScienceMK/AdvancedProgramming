@@ -81,6 +81,7 @@ enum ERROR_STATUSES {
     UNKNOWN_EXTENSION                    = 70,  
     DIFF_INPUT_ERROR                     = 71,              
     SYNTAX_ERROR                         = 72,
+    ARR_CAP_SIZE                         = 73,
 };
 
 EXTERN const char* GetErrorString(ERROR_STATUSES errorStatus);

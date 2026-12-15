@@ -215,6 +215,9 @@ const char* GetErrorString(ERROR_STATUSES errorStatus) {
         case SYNTAX_ERROR:
             return "Got a syntax error when proceeding language!\n";
 
+        case ARR_CAP_SIZE:
+            return "Array capacity is < size!\n";
+
         default:
             return "Unknown error status!\n";
     }
