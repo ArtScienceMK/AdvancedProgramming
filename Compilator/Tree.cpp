@@ -297,7 +297,7 @@ ERROR_STATUSES TreeDump(Tree* ptrTree) {
 ERROR_STATUSES RecNodeDump(Node* ptrNode) {
     fprintf(stderr, "Node at %p has type <%i>, has op type <%c>\n",
             ptrNode, ptrNode->nodeType, ptrNode->opType);
-    fprintf(stderr, "Stores value: %lf, varName: <%s>\n", ptrNode->value, ptrNode->varName);
+    fprintf(stderr, "Stores value: %i, varName: <%s>\n", ptrNode->value, ptrNode->varName);
     fprintf(stderr, "Left son: %p, right son: %p, parent: %p\n", ptrNode->left, ptrNode->right, ptrNode->parent);
 
     if (ptrNode->left != NULL) {
@@ -403,28 +403,17 @@ ERROR_STATUSES RecNodePrintToLine(Node* ptrNode, char* curLine, size_t* ptrCurLi
 }
 
 ERROR_STATUSES TreeVizDump(Tree* ptrTree) {
-    ERROR_STATUSES TreeVerifyErrorStatus = TreeVerify(ptrTree);
-
-    ASSERT(TreeVerifyErrorStatus == OK, GetErrorString(TreeVerifyErrorStatus),
-           TreeVerifyErrorStatus);
+    RUN_SAFE(TreeVerify(ptrTree));
     
     char* buffer = NULL;
 
     size_t bufferSize = 0;
 
-    ERROR_STATUSES GenerateDotFileErrorStatus = GenerateDotFile(ptrTree, &buffer, &bufferSize);
+    RUN_SAFE(GenerateDotFile(ptrTree, &buffer, &bufferSize));
 
-    ASSERT(GenerateDotFileErrorStatus == OK, GetErrorString(GenerateDotFileErrorStatus),
-           GenerateDotFileErrorStatus);
+    RUN_SAFE(UnlinkFile(DotFilename));
 
-    ERROR_STATUSES UnlinkDotFileErrorStatus = UnlinkFile(DotFilename);
-
-    ASSERT(UnlinkDotFileErrorStatus == OK, GetErrorString(UnlinkDotFileErrorStatus), UnlinkDotFileErrorStatus);
-
-    ERROR_STATUSES WriteBufferToDotFileErrorStatus = WriteBufferToFile(DotFilename, buffer, bufferSize);
-
-    ASSERT(WriteBufferToDotFileErrorStatus == OK, GetErrorString(WriteBufferToDotFileErrorStatus),
-           WriteBufferToDotFileErrorStatus);
+    RUN_SAFE(WriteBufferToFile(DotFilename, buffer, bufferSize));
 
     char* dotCallLine = (char*) calloc(strlen(DotSystemCallTemplate) + MaxFilenameLen, 
                                        sizeof(dotCallLine[0]));
@@ -459,13 +448,22 @@ ERROR_STATUSES TreeVizDump(Tree* ptrTree) {
 }
 
 ERROR_STATUSES RecNodeVizDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine, size_t* ptrCurLineInd) {
-
-    sprintf(curLine, "\t %zu [color=\"#000000\", fillcolor=\"#ffea5f\", label=\"{address = %p | node type = %i | op type = %c | info = %lf | varName = %s}\"];\n",
+    // fprintf(stderr, "address = %p\n", ptrNode);
+    
+    // fprintf(stderr, "(RecNodeVizDump) address = %p, node type = %i, op type = %c, info = %i, varName = <%p>, left: %p, right: %p\n",
+    //     ptrNode, ptrNode->nodeType, ptrNode->opType, ptrNode->value, ptrNode->varName, ptrNode->left, ptrNode->right);
+    
+    sprintf(curLine, "\t %zu [color=\"#000000\", fillcolor=\"#ffea5f\", label=\"{address = %p | node type = %i | op type = %c | info = %i | varName = %s}\"];\n",
             ptrNode, ptrNode, (NODE_TYPES)ptrNode->nodeType, (char)(ptrNode->opType), ptrNode->value, ptrNode->varName);
     
-    RUN_SAFE(AddLineClean(buffer, ptrBufferInd, curLine, ptrCurLineInd));
+    // fprintf(stderr, "Just before AddLineClean(), buffer: <%s>, bufferInd: %zu, curLine: <%s>, curLineInd: %zu\n", 
+    //                  buffer, *ptrBufferInd, curLine, *ptrCurLineInd);
 
+    RUN_SAFE(AddLineClean(buffer, ptrBufferInd, curLine, ptrCurLineInd));
+    
     if (ptrNode->left != NULL) {
+        // fprintf(stderr, "HAVE LEFT SON\n");
+
         RecNodeVizDump(ptrNode->left, buffer, ptrBufferInd, curLine, ptrCurLineInd);
 
         sprintf(curLine, "\t %zu->%zu[color=\"#3ba0ff\"];\n", ptrNode, ptrNode->left);
@@ -474,6 +472,8 @@ ERROR_STATUSES RecNodeVizDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
 
     }
     if (ptrNode->right != NULL) {
+        // fprintf(stderr, "HAVE RIGHT SON\n");
+
         RecNodeVizDump(ptrNode->right, buffer, ptrBufferInd, curLine, ptrCurLineInd);
 
         sprintf(curLine, "\t %zu->%zu[color=\"#ff3b3b\"];\n", ptrNode, ptrNode->right);
@@ -490,17 +490,19 @@ ERROR_STATUSES GenerateDotFile(Tree* ptrTree, char** ptrBuffer, size_t* ptrBuffe
     char* buffer = (char*)calloc(DotFileSize, sizeof(buffer[0]));
     
     ASSERT(buffer != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
-    
     size_t bufferInd = 0;
-
+    
     strcpy(buffer + bufferInd, DotFileTemplate);
     bufferInd += strlen(DotFileTemplate);
-
+    
     char* curLine = (char*)calloc(MaxTexLineSize, sizeof(curLine[0]));
-   
+    
     ASSERT(curLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
-
+    
     size_t curLineInd = 0;
+    
+    fprintf(stderr, "(GenerateDotFile): root %p (left: %p, right: %p)\n",
+                     ptrTree->root, ptrTree->root->left, ptrTree->root->right);
 
     RUN_SAFE(RecNodeVizDump(ptrTree->root, buffer, &bufferInd, curLine, &curLineInd));    
 
@@ -636,56 +638,6 @@ ERROR_STATUSES AddLineClean(char* buffer, size_t* ptrBufferSize, char* toAdd, si
     RUN_SAFE(ClearLine(toAdd));
 
     *ptrToAddSize = 0;
-
-    return OK;
-}
-
-ERROR_STATUSES StringToDouble(char* curLine, double* ptrRes) {
-    ASSERT(curLine != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    ASSERT(ptrRes  != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    fprintf(stderr, "(StringToDouble): curLine: <%s>\n", curLine);
-
-    *ptrRes = NAN;
-    
-    char* ch = curLine;
-
-    bool sign = true;
-
-    if (*ch == '-') {
-        sign = false;
-        ch++;
-    }
-
-    long long num = 0;
-    long long power = 1;
-
-    bool afterDot = false;
-
-    for (; *ch != '\0'; ch++) {
-        if (*ch == '.') {
-            afterDot = true;
-            continue;
-        } 
-
-        num *= 10;
-        if (*ch >= '0' && *ch <= '9') {
-            num += (*ch - '0');
-
-            if (afterDot) {
-                power *= 10;
-            }
-        }
-        else {
-            return STRING_TO_DOUBLE_ERROR;
-        }
-    }
-
-    double res = (double)num / power;
-
-    res = (sign ? 1 : -1) * res;
-
-    *ptrRes = res;
 
     return OK;
 }

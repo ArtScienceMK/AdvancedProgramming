@@ -94,58 +94,87 @@ int main() {
     
     // exit(0);
 
-    // Tree synTree = {};
-    // RUN_SAFE(TreeInit(&synTree));
+    Tree synTree = {};
+    RUN_SAFE(TreeInit(&synTree));
 
-    // RUN_SAFE(RunSyntaxAnalysis(tokens, &synTree, srcText.index));
+    RUN_SAFE(RunSyntaxAnalysis(tokens, &synTree, srcText.index));
     
-    // RUN_SAFE(TreeDump(&synTree));
+    RUN_SAFE(TreeVizDump(&synTree));
 
-    // RUN_SAFE(TreeDestroy(&synTree));
-    // int val = 0;
-
-    // GetG(string, &val);
-
-    // printf("GetG(<%s>): %i\n", string, val);
+    RUN_SAFE(TreeDestroy(&synTree));
 
     return 0;
 }
 
 ERROR_STATUSES GetG(Token** ptrToken, Node** ptrNode, String* index) {
+    Node node = *((**ptrToken).node);
 
-    fprintf(ptrLog, "Started GetG: ptrToken: <%p>\n", ptrToken);
+    fprintf(ptrLog, "Started GetG: ptrToken: <%p>, nodeType: %i\n", ptrToken, node.nodeType);
     // exit(0);
     RUN_SAFE(GetE(ptrToken, ptrNode, index));
 
     fprintf(ptrLog, "Ended GetG: ptrToken: <%p>\n", ptrToken);
+    fflush(ptrLog);
 
     return OK;
 }
 
 ERROR_STATUSES GetE(Token** ptrToken, Node** ptrNode, String* index) {    
-    fprintf(ptrLog, "Started GetE, ptrToken: %p\n", ptrToken);
+    Node debugNode = *((**ptrToken).node);
+
+    fprintf(ptrLog, "Started GetE, ptrToken: %p, nodeType: %i\n",
+                     ptrToken, debugNode.nodeType);
+    fflush(ptrLog);
 
     RUN_SAFE(GetN(ptrToken, ptrNode, index));
 
     Node* node = (*ptrToken)->node;
 
+    debugNode = *((**ptrToken).node);
+
     fprintf(ptrLog, "GetE after calling first GetN, token:%p, node: {nodeType: %c, opType: %c}\n", *ptrToken, node->nodeType, node->opType);
 
-    while ((**ptrToken).node->opType == OP_ADD || (**ptrToken).node->opType == OP_SUB) {
-        Node* leftSon = *ptrNode; 
+    fprintf(ptrLog, "current node nodeType: %i, opType: %c\n", debugNode.nodeType, debugNode.opType);
+    // exit(0);
 
+    while (*ptrToken && (**ptrToken).node &&  ((**ptrToken).node->opType == OP_ADD ||
+          (**ptrToken).node->opType == OP_SUB)) {
+
+        fprintf(ptrLog, "1 part +- FOUND\n");
+        
+        Node* leftSon = *ptrNode; 
+        
         *ptrNode = (*ptrNode)->parent;
 
+        Node curNode = *((**ptrToken).node);
+        
+        NodeCreate(&(*ptrNode), curNode.nodeType, curNode.opType, curNode.value, curNode.varName, 
+                   NULL, NULL, NULL);
+
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+
+        // exit(0);
         **ptrNode = *((**ptrToken).node);
+
+        debugNode = **ptrNode;
+
+        fprintf(ptrLog, "+- FOUND: have node: %p, nodeType: %i, opType: %c\n",
+                         *ptrNode, debugNode.nodeType, debugNode.opType);
+
         (**ptrNode).left = leftSon;
 
         *ptrToken = *ptrToken + 1;
 
         RUN_SAFE(GetN(ptrToken, &(**ptrNode).right, index)); // ЗАМЕНИ НА T для поддержки */
 
+        fprintf(ptrLog, "Just after N: %p\n", *ptrToken);
+        fprintf(ptrLog, "Just after N: token %p\n", (**ptrToken).node);
+        
+        fflush(ptrLog);
     }
 
     fprintf(ptrLog, "Ended GetE: ptrToken: %p\n", ptrToken);
+    fflush(ptrLog);
 
     return OK;
 }
@@ -211,12 +240,20 @@ ERROR_STATUSES GetN(Token** ptrToken, Node** ptrNode, String* index) {
         return SyntaxError(token.row, token.pos, index);
     }
 
+    fprintf(ptrLog, "Just before insertion to tree token: %p\n", *ptrToken);
+
     CONST(*ptrNode, token.node->value, NULL);
 
+    Node debugNode = **ptrNode;
+
+    fprintf(ptrLog, "Added node to tree: (type: %i, opType: %c, val: %i, varName: %p)\n",
+                     debugNode.nodeType, debugNode.opType, debugNode.value, debugNode.varName);
+    // exit(0);
     *ptrToken = *ptrToken + 1;
 
     fprintf(ptrLog, "Ended GetN token: %p\n", *ptrToken);
-    
+    fflush(ptrLog);
+        
     return OK;
 }
 
@@ -398,6 +435,15 @@ ERROR_STATUSES RunSyntaxAnalysis(ArrToken tokens, Tree* ptrTree, String* index) 
     ptrTree->size = tokens.size;
     
     RUN_SAFE(GetG(&tokens.arr, &ptrTree->root, index));
+
+    fprintf(ptrLog, "GetG callback successfully!\n");
     
+    Node root = *(ptrTree->root);
+
+    fprintf(ptrLog, "node: %p, nodeType: %i, opType: %c, val: %i, varName: %p, left: %p, right: %p\n",
+                     ptrTree->root, root.nodeType, root.opType, root.value, root.varName, root.left, root.right);
+    
+    fflush(ptrLog);
+
     return OK;
 }
