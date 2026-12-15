@@ -2,8 +2,8 @@
 #define _READER_H
 
 struct String {
-    size_t size;
     char* line;
+    size_t size;
 };
 
 struct Text {

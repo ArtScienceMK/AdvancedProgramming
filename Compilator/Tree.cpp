@@ -58,6 +58,7 @@
 #include "MyAssert.h"
 #include "Tree.h"
 #include "Lib.h"
+#include "Reader.h"
 
 #define ADD_LINE(buffer, ptrBufferInd, curLine) RUN_SAFE(AddLine(buffer, ptrBufferInd, curLine));
 
@@ -229,7 +230,9 @@ ERROR_STATUSES NodeAdd(Node* ptrParent, bool isLeftSon) {
 ERROR_STATUSES NodeCreate(Node** ptrRes, NODE_TYPES _nodeType, OP_TYPES _opType, TreeElement_t _value, char* _varName, 
                           Node* _left, Node* _right, Node* _parent) {
     ASSERT(ptrRes != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    
+
+    // fprintf(stderr, "(NodeCreate), started: (val: %i)\n", _value);
+
     Node* curNode = (Node*) calloc(1, sizeof(*curNode));
 
     ASSERT(curNode != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
@@ -245,6 +248,8 @@ ERROR_STATUSES NodeCreate(Node** ptrRes, NODE_TYPES _nodeType, OP_TYPES _opType,
     if (_varName) {
         curNode->varName = strdup(_varName);
     }
+
+    // fprintf(stderr, "(NodeCreate), info about node: (val: %i)\n", curNode->value);
 
     *ptrRes = curNode;
 
@@ -974,10 +979,11 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
             continue;
         }
 
-        ERROR_STATUSES StringToDoubleErrorStatus = StringToDouble(curLine, &curValue);
+        curValue = strtol(curLine, NULL, 10);
+        // ERROR_STATUSES StringToDoubleErrorStatus = strtol(curLine, &curValue);
 
-        ASSERT(StringToDoubleErrorStatus == OK || StringToDoubleErrorStatus == STRING_TO_DOUBLE_ERROR,
-               GetErrorString(StringToDoubleErrorStatus), StringToDoubleErrorStatus);
+        // ASSERT(StringToDoubleErrorStatus == OK || StringToDoubleErrorStatus == STRING_TO_DOUBLE_ERROR,
+        //        GetErrorString(StringToDoubleErrorStatus), StringToDoubleErrorStatus);
 
         if (isnan(curValue)) {
             fprintf(stderr, "(LoadTree): <%s> is not a number!\n", curLine);
@@ -1004,37 +1010,6 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
     }
 
     ptrTree->size = nNodes;
-
-    return OK;
-}
-
-ERROR_STATUSES ReadFile(const char* filename, char** ptrBuffer, size_t* ptrBufferSize) {
-    ASSERT(filename != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    int fileDesc = open(filename, O_RDONLY);
-
-    ASSERT(fileDesc >= 0, GetErrorString(FILE_ACCESS_DENIED), FILE_ACCESS_DENIED);
-
-    size_t fileSize = 0;
-
-    ERROR_STATUSES GetFileSizeErrorStatus = GetFileSize(fileDesc, &fileSize);
-
-    ASSERT(GetFileSizeErrorStatus == OK, GetErrorString(GetFileSizeErrorStatus),
-           GetFileSizeErrorStatus);
-
-    size_t bufferSize = fileSize + sizeof(char);
-
-    ON_DEBUG(fprintf(stderr, "bufferSize: %zu\n", bufferSize);)
-
-    char* buffer = (char*)calloc(bufferSize, sizeof(buffer[0]));
-    
-    int charsRead = read(fileDesc, buffer, sizeof(buffer[0]) * bufferSize);
-    // fclose(ptrFile);
-
-    buffer[bufferSize - 1] = '\0';
-
-    *ptrBuffer     = buffer;
-    *ptrBufferSize = bufferSize;
 
     return OK;
 }
@@ -1066,20 +1041,6 @@ ERROR_STATUSES ReadFileReady(const char* filename, char* buffer, size_t* ptrBuff
 
     *ptrBufferSize = *ptrBufferSize + addSize;
 
-    return OK;
-}
-
-ERROR_STATUSES GetFileSize(int fileDesc, size_t* ptrFileSize) {
-    struct stat fileStats = {};
-
-    // fprintf(stderr, "File descriptor: %i\n", fileno(ptrFile));
-
-    int fstatStatus = fstat(fileDesc, &fileStats);
-
-    ASSERT(fstatStatus == 0, GetErrorString(FILE_FSTAT_ERROR), FILE_FSTAT_ERROR);
-
-    *ptrFileSize = fileStats.st_size;
-    
     return OK;
 }
 

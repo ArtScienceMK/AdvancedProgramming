@@ -1,7 +1,7 @@
 #ifndef _TREE_H
 #define _TREE_H
 
-typedef double TreeElement_t;
+typedef int TreeElement_t;
 
 enum NODE_TYPES {
     EMPTY_NODE = 0,
@@ -37,11 +37,11 @@ enum EXTENSIONS {
     TEX  = 2,
 }; 
 
-struct Node {
-    NODE_TYPES nodeType;
-    OP_TYPES   opType;
-    double value;
-    char* varName;
+struct Node { 
+    NODE_TYPES    nodeType;
+    OP_TYPES      opType;
+    TreeElement_t value;
+    char*         varName;
 
     Node* left;
     Node* right;
