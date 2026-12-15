@@ -46,8 +46,8 @@ const String ReservedNames[] = {
 
 ERROR_STATUSES GetG(Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetE(Token** ptrToken, Node** ptrNode, String* index);
-// ERROR_STATUSES GetT(int* ptrVal);
-// ERROR_STATUSES GetP(int* ptrVal);
+ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetN(Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
@@ -57,12 +57,22 @@ ERROR_STATUSES HandleN(   char** ptrBuffer, ArrToken* ptrTokens, size_t row, siz
 ERROR_STATUSES HandleOp(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos,
                         String* index, size_t opInd, OP_TYPES opType);
 
+ERROR_STATUSES HandleBrace(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos,
+                        String* index);
+
+
 ERROR_STATUSES ArrInsert(ArrToken* ptrTokens, NODE_TYPES nodeType, OP_TYPES opType, 
                          TreeElement_t val, char* varName);
 
 ERROR_STATUSES ArrRealloc(ArrToken* ptrTokens);
 
 ERROR_STATUSES RunSyntaxAnalysis(ArrToken tokens, Tree* ptrTree, String* index);
+
+ERROR_STATUSES SkipSpaces(char** ptrBuffer);
+
+bool IsBrace(char ch);
+
+ERROR_STATUSES LogNode(Node* ptrNode);
 
 int main() {
     ptrLog = fopen(LogFilename, "w+");
@@ -120,27 +130,28 @@ ERROR_STATUSES GetG(Token** ptrToken, Node** ptrNode, String* index) {
 }
 
 ERROR_STATUSES GetE(Token** ptrToken, Node** ptrNode, String* index) {    
-    Node debugNode = *((**ptrToken).node);
+    Node* debugNode = (**ptrToken).node;
 
-    fprintf(ptrLog, "Started GetE, ptrToken: %p, nodeType: %i\n",
-                     ptrToken, debugNode.nodeType);
+    fprintf(ptrLog, "Started GetE, ptrToken: %p\n", ptrToken);
+    LogNode(debugNode);
+
     fflush(ptrLog);
 
-    RUN_SAFE(GetN(ptrToken, ptrNode, index));
+    RUN_SAFE(GetT(ptrToken, ptrNode, index));
 
-    Node* node = (*ptrToken)->node;
+    debugNode = (**ptrToken).node;
 
-    debugNode = *((**ptrToken).node);
+    fprintf(stderr, "GetE after calling first GetT, *ptrToken:%p\n", *ptrToken);
 
-    fprintf(ptrLog, "GetE after calling first GetN, token:%p, node: {nodeType: %c, opType: %c}\n", *ptrToken, node->nodeType, node->opType);
+    fprintf(stderr, "GetE after calling first GetT, *node:%p\n", debugNode);
 
-    fprintf(ptrLog, "current node nodeType: %i, opType: %c\n", debugNode.nodeType, debugNode.opType);
+    LogNode(debugNode);
     // exit(0);
 
     while (*ptrToken && (**ptrToken).node &&  ((**ptrToken).node->opType == OP_ADD ||
           (**ptrToken).node->opType == OP_SUB)) {
 
-        fprintf(ptrLog, "1 part +- FOUND\n");
+        fprintf(stderr, "1 part +- FOUND\n");
         
         Node* leftSon = *ptrNode; 
         
@@ -156,79 +167,161 @@ ERROR_STATUSES GetE(Token** ptrToken, Node** ptrNode, String* index) {
         // exit(0);
         **ptrNode = *((**ptrToken).node);
 
-        debugNode = **ptrNode;
+        debugNode = *ptrNode;
 
-        fprintf(ptrLog, "+- FOUND: have node: %p, nodeType: %i, opType: %c\n",
-                         *ptrNode, debugNode.nodeType, debugNode.opType);
+        fprintf(ptrLog, "+- FOUND\n");
+        LogNode(debugNode);
 
         (**ptrNode).left = leftSon;
 
         *ptrToken = *ptrToken + 1;
 
-        RUN_SAFE(GetN(ptrToken, &(**ptrNode).right, index)); // ЗАМЕНИ НА T для поддержки */
+        RUN_SAFE(GetT(ptrToken, &(**ptrNode).right, index)); 
 
-        fprintf(ptrLog, "Just after N: %p\n", *ptrToken);
-        fprintf(ptrLog, "Just after N: token %p\n", (**ptrToken).node);
+        fprintf(stderr, "(GetE): AFTER GetT\n");
+        fprintf(stderr, "(GetE): Just after T: ptrToken: %p\n", ptrToken);
+        fprintf(stderr, "(GetE): Just after T: *ptrToken: %p\n", *ptrToken);
+        
+        debugNode = (**ptrToken).node;
+        
+        fprintf(stderr, "Just after T: **ptrToken.node: %p\n", debugNode);
+
+        
+        LogNode(debugNode);
+
+        fprintf(stderr, "END OF DEBUG OUTPUT\n");
+        // exit(0);
         
         fflush(ptrLog);
     }
-
-    fprintf(ptrLog, "Ended GetE: ptrToken: %p\n", ptrToken);
+    
+    fprintf(stderr, "Ended GetE: ptrToken: %p\n", ptrToken);
     fflush(ptrLog);
 
     return OK;
 }
 
-// ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index) {
-//     fprintf(ptrLog, "Started GetT, ptrToken: %p\n", ptrToken);
+ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index) {
+    Node* debugNode = (**ptrToken).node;
 
-//     RUN_SAFE(GetN(ptrToken, ptrNode, index)); // Сделай GetP, чтоб со скобочками и перемными
+    fprintf(ptrLog, "Started GetT, ptrToken: %p\n", ptrToken);
 
-//     while (s[p] == '*' || s[p] == '/') {
-//         int op = s[p];
-//         p++;
+    RUN_SAFE(GetP(ptrToken, ptrNode, index)); 
+
+    debugNode = (**ptrToken).node;
+
+    LogNode(debugNode);
+
+    while (*ptrToken && (**ptrToken).node &&  ((**ptrToken).node->opType == OP_MUL ||
+          (**ptrToken).node->opType == OP_DIV)) {
+
+        fprintf(ptrLog, "1 part */ FOUND\n");
         
-//         RUN_SAFE(GetP(&val2));
+        Node* leftSon = *ptrNode; 
+        
+        *ptrNode = (*ptrNode)->parent;
 
-//         if (op == '*') {
-//             val *= val2;
-//         } else {
-//             val /= val2;
-//         }
-//     }
+        Node curNode = *((**ptrToken).node);
+        
+        NodeCreate(&(*ptrNode), curNode.nodeType, curNode.opType, curNode.value, curNode.varName, 
+                   NULL, NULL, NULL);
 
-//     *ptrVal = val;
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        
+        // exit(0);
+        **ptrNode = *((**ptrToken).node);
+        
+        debugNode = *ptrNode;
 
-//     fprintf(ptrLog, "Ended GetT: %i\n", val);
+        fprintf(stderr, "*/ FOUND:\n");
+        LogNode(debugNode);
 
-//     return OK;
-// }
+        (**ptrNode).left = leftSon;
 
-// ERROR_STATUSES GetP(int* ptrVal) {
-//     fprintf(ptrLog, "Started GetP\n");
+        *ptrToken += 1;
 
-//     int   val     = 0;
-//     char* varName = NULL;
+        fprintf(stderr, "MOVE *ptrToken AFTER *\n");
+        fprintf(stderr, "*ptrToken: %p\n", *ptrToken);
+        
+        debugNode = (**ptrToken).node;
+        fprintf(stderr, "*node: %p\n", debugNode);
 
-//     if (s[p] == '(') {
-//         p++;
+        LogNode(debugNode);
 
-//         RUN_SAFE(GetE(&val));
+        RUN_SAFE(GetP(ptrToken, &(**ptrNode).right, index));
+        
+        // debugNode = *((**ptrToken).node);
 
-//         ASSERT(s[p] == ')', GetErrorString(SYNTAX_ERROR), SYNTAX_ERROR);
-//         p++;
-//     } else if (isdigit(s[p])) {
-//         RUN_SAFE(GetN(&val));
-//     } else {
-//         return SYNTAX_ERROR;
-//     }
+        fprintf(stderr, "Just after P: %p\n", *ptrToken);
+        // LogNode(debugNode);
 
-//     *ptrVal = val;
+        fflush(ptrLog);
+    }
 
-//     fprintf(ptrLog, "Ended GetP val: %i\n", val);
+    // exit(0);
 
-//     return OK;
-// }
+    fprintf(ptrLog, "Ended GetT: ptrToken: %p\n",  ptrToken);
+    fprintf(ptrLog, "Ended GetT: *ptrToken: %p\n", *ptrToken);
+    
+    debugNode = (**ptrToken).node;
+    LogNode(debugNode);
+
+    fflush(ptrLog);
+
+    return OK;
+}
+
+ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index) {
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started GetP, ptrToken: %p\n", *ptrToken);
+
+    Token token = **ptrToken;
+    Node  curNode = *(token.node);
+
+    if (curNode.nodeType == OP && curNode.opType == OP_OP_C_BRACE) {
+        fprintf(ptrLog, "FOUND (\n");    
+    
+        *ptrToken += 1;
+        RUN_SAFE(GetE(ptrToken, ptrNode, index));
+        
+        fprintf(stderr, "END OF BRACE RECURSION\n");    
+
+        ASSERT((**ptrToken).node->nodeType == OP && (**ptrToken).node->opType == OP_CL_C_BRACE, 
+               GetErrorString(SYNTAX_ERROR), SyntaxError(token.row, token.pos, index));
+        fprintf(stderr, "FOUND )\n");    
+
+        *ptrToken += 1;
+
+        fprintf(stderr, "ptrToken after moving ptr after ): %p\n", ptrToken);
+        fprintf(stderr, "*ptrToken: %p\n", *ptrToken);
+        
+        debugNode = (**ptrToken).node;
+        fprintf(stderr, "*node: %p\n", debugNode);
+
+        LogNode(debugNode);
+    }
+    else if (curNode.nodeType == CONST && curNode.opType == EMPTY_OP) {
+        RUN_SAFE(GetN(ptrToken, ptrNode, index));
+    } else {
+        return SyntaxError(token.row, token.pos, index);
+    }
+
+
+    fprintf(ptrLog, "Ended GetP val: ptrToken %p\n",  ptrToken);    
+    fprintf(ptrLog, "Ended GetP val: *ptrToken %p\n", *ptrToken);
+
+    debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Ended GetP val: *node %p\n", debugNode);
+    
+    fflush(ptrLog);
+    LogNode((**ptrToken).node);
+
+    fflush(ptrLog);
+
+    return OK;
+}
 
 ERROR_STATUSES GetN(Token** ptrToken, Node** ptrNode, String* index) {
     fprintf(ptrLog, "Started GetN token: %p\n", *ptrToken);
@@ -269,8 +362,11 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
             fprintf(ptrLog, "(RunLexer) ch: <%s>, pos: %i\n", ch, pos);
 
             if (isspace(*ch)) {
-                ch++;
+                SkipSpaces(&ch);
             } 
+            else if (IsBrace(*ch)) {
+                HandleBrace(&ch, ptrTokens, row, pos, ptrText->index);
+            }
             else if (isdigit(*ch)) {
                 HandleN(&ch, ptrTokens, row, pos, ptrText->index);
             } 
@@ -289,7 +385,7 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
             else {
                 return SyntaxError(row, pos, ptrText->index);
             }
-            ch++;
+            // ch++;
         }
     }
 
@@ -362,6 +458,38 @@ ERROR_STATUSES HandleOp(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_
     ArrInsert(ptrTokens, OP, opType, 0, NULL);
 
     *ptrBuffer = buffer + ReservedNames[opInd].size;
+
+    return OK;
+}
+
+ERROR_STATUSES HandleBrace(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos, 
+                        String* index) {
+
+    ASSERT(ptrBuffer, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    char* buffer      = *ptrBuffer;
+    
+    fprintf(ptrLog, "(HandleOp): started buffer: %p, <%s>\n", buffer, buffer);
+    
+    OP_TYPES opType = EMPTY_OP;
+
+    switch (*buffer) {
+        case ('('): opType = OP_OP_C_BRACE; break;
+        case (')'): opType = OP_CL_C_BRACE; break;
+        case ('['): opType = OP_OP_S_BRACE; break;
+        case (']'): opType = OP_CL_S_BRACE; break;
+        case ('{'): opType = OP_OP_F_BRACE; break;
+        case ('}'): opType = OP_CL_F_BRACE; break;
+        
+        default: {
+            return SyntaxError(row, pos, index);
+        }
+    }
+
+    ArrInsert(ptrTokens, OP, opType, 0, NULL);
+
+    *ptrBuffer = buffer + 1;
 
     return OK;
 }
@@ -445,5 +573,37 @@ ERROR_STATUSES RunSyntaxAnalysis(ArrToken tokens, Tree* ptrTree, String* index) 
     
     fflush(ptrLog);
 
+    return OK;
+}
+
+ERROR_STATUSES SkipSpaces(char** ptrBuffer) {
+    ASSERT(ptrBuffer, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    char* buffer = *ptrBuffer;
+    
+    for (;isspace(*buffer); buffer++) ;
+
+    *ptrBuffer = buffer;
+    return OK;
+}
+
+bool IsBrace(char ch) {
+    return ch == '(' || ch == ')' ||
+           ch == '[' || ch == ']' ||
+           ch == '{' || ch == '}'   ;
+}
+
+ERROR_STATUSES LogNode(Node* ptrNode) {
+    if (ptrNode == NULL) {
+        fprintf(stderr, "(LogNode): out of range!\n");
+        return OK;
+    }
+    // ASSERT(ptrNode, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    fprintf(stderr, "(LOGNODE) nodeType: %i, opType: %c, val: %i, varName: <%s>\n",
+                              ptrNode->nodeType, ptrNode->opType, ptrNode->value, ptrNode->varName);
+
+    fflush(stderr);
+    
     return OK;
 }
