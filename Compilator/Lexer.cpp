@@ -10,8 +10,6 @@
 #include "Lib.h"
 #include "Reader.h"
 
-#define CONST(node, value, parent) RUN_SAFE(NodeCreate(&node, CONST, EMPTY_OP, value, NULL, NULL, NULL, parent));
-
 #define RES_CMP(s, i) (strncmp(s, ReservedNames[i].line, ReservedNames[i].size) == 0)
 
 struct Token {
@@ -157,15 +155,9 @@ ERROR_STATUSES GetE(Token** ptrToken, Node** ptrNode, String* index) {
         
         *ptrNode = (*ptrNode)->parent;
 
-        Node curNode = *((**ptrToken).node);
-        
-        NodeCreate(&(*ptrNode), curNode.nodeType, curNode.opType, curNode.value, curNode.varName, 
-                   NULL, NULL, NULL);
+        *ptrNode = (**ptrToken).node;
 
         fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
-
-        // exit(0);
-        **ptrNode = *((**ptrToken).node);
 
         debugNode = *ptrNode;
 
@@ -221,15 +213,9 @@ ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index) {
         
         *ptrNode = (*ptrNode)->parent;
 
-        Node curNode = *((**ptrToken).node);
-        
-        NodeCreate(&(*ptrNode), curNode.nodeType, curNode.opType, curNode.value, curNode.varName, 
-                   NULL, NULL, NULL);
+        *ptrNode = (**ptrToken).node;
 
         fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
-        
-        // exit(0);
-        **ptrNode = *((**ptrToken).node);
         
         debugNode = *ptrNode;
 
