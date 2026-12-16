@@ -49,6 +49,7 @@ const String ReservedNames[] = {
     {.line = "ежели", .size =  strlen("ежели")},
     {.line = "пока",  .size =  strlen("пока")},
     {.line = "труд",  .size =  strlen("труд")},
+    {.line = "зов",   .size =  strlen("зов")},
 };
 
 // String s = {.line = "мяу", .size = sizeof("мяу") / sizeof("а")};
@@ -74,6 +75,7 @@ ERROR_STATUSES GetBlk(   Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetWhile( Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetFDef(  Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetFunc(  Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetFCall( Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
 ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
@@ -566,7 +568,7 @@ ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
 
     if (*ptrToken && (**ptrToken).node && ((**ptrToken).node->opType == OP_IF || 
        (**ptrToken).node->opType == OP_WHILE || (**ptrToken).node->opType == OP_F_DEF || 
-       (**ptrToken).node->nodeType == VAR)) {
+       (**ptrToken).node->opType == OP_F_CALL || (**ptrToken).node->nodeType == VAR)) {
          
         if ((**ptrToken).node->opType == OP_IF) {
             fprintf(stderr, "GetOp: found IF!\n");
@@ -579,6 +581,10 @@ ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
         else if ((**ptrToken).node->opType == OP_F_DEF) {
             fprintf(stderr, "GetOp: found OP_F_DEF! GetFunc!!!\n");
             RUN_SAFE(GetFunc(ptrToken, ptrNode, index));
+        }
+        else if ((**ptrToken).node->opType == OP_F_CALL) {
+            fprintf(stderr, "GetOp: found OP_F_CALL!\n");
+            RUN_SAFE(GetFCall(ptrToken, ptrNode, index));
         }
         else if ((**ptrToken).node->nodeType == VAR) {
             fprintf(stderr, "GetOp: found := !\n");
@@ -638,7 +644,8 @@ ERROR_STATUSES GetBlk(Token** ptrToken, Node** ptrNode, String* index) {
     LogNode(debugNode);
 
     while (*ptrToken && (**ptrToken).node && ((**ptrToken).node->opType == OP_IF || 
-           (**ptrToken).node->nodeType == VAR)) {
+           (**ptrToken).node->opType == OP_WHILE || (**ptrToken).node->opType == OP_F_DEF ||
+           (**ptrToken).node->opType == OP_F_CALL || (**ptrToken).node->nodeType == VAR)) {
 
         Node* leftSon = *ptrNode; 
         
@@ -838,6 +845,61 @@ ERROR_STATUSES GetFunc(Token** ptrToken, Node** ptrNode, String* index) {
     return OK;
 }
 
+ERROR_STATUSES GetFCall(Token** ptrToken, Node** ptrNode, String* index) {
+    ASSERT(ptrToken,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(*ptrToken, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrNode,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(index,     GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started GetFCall token: %p\n", *ptrToken);    
+
+    if (*ptrToken && (**ptrToken).node && (**ptrToken).node->opType == OP_F_CALL) {
+        CHECK_TYPE(OP, OP_F_CALL);
+        *ptrToken += 1;
+
+        RUN_SAFE(GetVar(ptrToken, ptrNode, index));
+
+        Node* leftSon = *ptrNode;
+
+        *ptrNode = (*ptrNode)->parent;
+
+        RUN_SAFE(NodeCreate(&*ptrNode, OP, OP_F_CALL, 0, NULL, NULL, NULL, NULL));
+
+        (**ptrNode).left = leftSon; 
+        
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        debugNode = *ptrNode;
+        LogNode(debugNode);
+
+        CHECK_TYPE(OP, OP_OP_C_BRACE);
+        *ptrToken += 1;
+
+        RUN_SAFE(GetE(ptrToken, &(**ptrNode).right, index)); 
+        
+        fprintf(stderr, "GetFunc: rightSon:\n");
+        debugNode = (**ptrToken).node;
+        LogNode(debugNode);
+
+        CHECK_TYPE(OP, OP_CL_C_BRACE);
+        *ptrToken += 1;
+
+        CHECK_TYPE(OP, OP_SEP);
+        *ptrToken += 1;
+
+        fprintf(stderr, "GetFCall after all CALL, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetFCall after all CALL, *node:%p\n", debugNode);
+    }
+
+    fprintf(ptrLog, "Ended GetFCall token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
     ASSERT(ptrText,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
@@ -889,6 +951,9 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         }
         else if (RES_CMP(ch, 8)) {
             SWITCH_OP(8, OP_F_DEF);
+        }
+        else if (RES_CMP(ch, 9)) {
+            SWITCH_OP(9, OP_F_CALL);
         }
         else if (IsVar(ch)) {
             HandleVar(&ch, ptrTokens, row, pos, ptrText->index);

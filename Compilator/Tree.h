@@ -44,6 +44,7 @@ enum OP_TYPES {
     OP_F_DEF      = 'd',
     OP_PARAM      = 'p',
     OP_FUNC       = 'f',
+    OP_F_CALL     = 'z',
 };
 
 enum EXTENSIONS {
