@@ -11,8 +11,8 @@
 #include "Lib.h"
 #include "Reader.h"
 
-#define CHECK_TYPE(nType, oType) if (!(*ptrToken && (**ptrToken).node &&  (**ptrToken).node->nodeType == nType)\ 
-                        && (**ptrToken).node->opType == oType) {\
+#define CHECK_TYPE(nType, oType) if (!((*ptrToken && (**ptrToken).node &&  (**ptrToken).node->nodeType == nType)\ 
+                        && (**ptrToken).node->opType == oType)) {\
                 return SyntaxError((**ptrToken).row, (**ptrToken).pos, index);}
 
 #define SWITCH_OP(ind, type) HandleOp(&ch, ptrTokens, row, pos, ptrText->index, ind, type);
@@ -48,6 +48,7 @@ const String ReservedNames[] = {
     {.line = ";"    , .size =  strlen(";")},
     {.line = "ежели", .size =  strlen("ежели")},
     {.line = "пока",  .size =  strlen("пока")},
+    {.line = "труд",  .size =  strlen("труд")},
 };
 
 // String s = {.line = "мяу", .size = sizeof("мяу") / sizeof("а")};
@@ -71,6 +72,7 @@ ERROR_STATUSES GetIf(    Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetOp(    Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetBlk(   Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetWhile( Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetFDef(  Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
 ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
@@ -98,6 +100,8 @@ bool IsBrace(char ch);
 bool IsVar  (char* buffer);
 
 ERROR_STATUSES LogNode(Node* ptrNode);
+
+ERROR_STATUSES MyFprintf(FILE* ptrFile, char* buffer);
 
 int main() {
     ptrLog = fopen(LogFilename, "w+");
@@ -381,6 +385,8 @@ ERROR_STATUSES GetVar(Token** ptrToken, Node** ptrNode, String* index) {
 
     Token token = **ptrToken;
     Node  node  = *(token.node);
+
+    LogNode(&node);
     
     if (!(node.nodeType == VAR && node.opType == EMPTY_OP)) {
         return SyntaxError(token.row, token.pos, index);
@@ -558,7 +564,8 @@ ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
     LogNode(debugNode);
 
     if (*ptrToken && (**ptrToken).node && ((**ptrToken).node->opType == OP_IF || 
-           (**ptrToken).node->opType == OP_WHILE) || (**ptrToken).node->nodeType == VAR) {
+       (**ptrToken).node->opType == OP_WHILE || (**ptrToken).node->opType == OP_F_DEF || 
+       (**ptrToken).node->nodeType == VAR)) {
          
         if ((**ptrToken).node->opType == OP_IF) {
             fprintf(stderr, "GetOp: found IF!\n");
@@ -567,6 +574,10 @@ ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
         else if ((**ptrToken).node->opType == OP_WHILE) {
             fprintf(stderr, "GetOp: found WHILE!\n");
             RUN_SAFE(GetWhile(ptrToken, ptrNode, index));        
+        }
+        else if ((**ptrToken).node->opType == OP_F_DEF) {
+            fprintf(stderr, "GetOp: found OP_F_DEF!\n");
+            RUN_SAFE(GetFDef(ptrToken, ptrNode, index));
         }
         else if ((**ptrToken).node->nodeType == VAR) {
             fprintf(stderr, "GetOp: found := !\n");
@@ -718,6 +729,73 @@ ERROR_STATUSES GetWhile(Token** ptrToken, Node** ptrNode, String* index) {
     return OK;
 }
 
+ERROR_STATUSES GetFDef(Token** ptrToken, Node** ptrNode, String* index) {
+    ASSERT(ptrToken,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(*ptrToken, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrNode,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(index,     GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started GetFDef token: %p\n", *ptrToken);    
+
+    if (*ptrToken && (**ptrToken).node && (**ptrToken).node->opType == OP_F_DEF) {
+        CHECK_TYPE(OP, OP_F_DEF);
+        *ptrNode = (**ptrToken).node;
+        
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        debugNode = *ptrNode;
+        LogNode(debugNode);
+        
+        *ptrToken += 1;
+
+        CHECK_TYPE(VAR, EMPTY_OP);
+        RUN_SAFE(GetVar(ptrToken, &(**ptrNode).left, index));
+
+        fprintf(stderr, "NAME OF FUNCTION FOUND\n");
+        debugNode = (**ptrNode).left;
+        LogNode(debugNode);
+
+        fprintf(stderr, "Expecting (:\n");
+        debugNode = (**ptrToken).node;
+        LogNode(debugNode);
+
+        CHECK_TYPE(OP, OP_OP_C_BRACE);
+        *ptrToken += 1;
+
+        fprintf(stderr, "( part FOUND, curNode:\n");
+        debugNode = (**ptrToken).node;
+        LogNode(debugNode);
+        
+        RUN_SAFE(NodeCreate(&(**ptrNode).right, OP, OP_PARAM, 0, NULL, NULL, NULL, NULL));
+
+        RUN_SAFE(GetVar(ptrToken, &(((**ptrNode).right)->left), index));
+        fprintf(ptrLog, "PARAM FOUND\n");
+
+        CHECK_TYPE(OP, OP_CL_C_BRACE);
+        *ptrToken += 1;
+
+        // CHECK_TYPE(OP, OP_OP_F_BRACE);
+        // *ptrToken += 1;
+
+        // RUN_SAFE(GetBlk(ptrToken, &(**ptrNode).right, index)); 
+        // debugNode = (**ptrToken).node;
+
+        // CHECK_TYPE(OP, OP_CL_F_BRACE);
+        // *ptrToken += 1;
+
+        fprintf(stderr, "GetFDef after all DEF, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetFDef after all DEF, *node:%p\n", debugNode);
+    }
+
+    fprintf(ptrLog, "Ended GetFDef token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
     ASSERT(ptrText,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
@@ -767,6 +845,9 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         else if (RES_CMP(ch, 7)) {
             SWITCH_OP(7, OP_WHILE);
         }
+        else if (RES_CMP(ch, 8)) {
+            SWITCH_OP(8, OP_F_DEF);
+        }
         else if (IsVar(ch)) {
             HandleVar(&ch, ptrTokens, row, pos, ptrText->index);
         }
@@ -799,7 +880,7 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
 
 ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index) {
     fprintf(ptrLog, "------SYNTAX ERROR START-----\n");
-    fprintf(ptrLog, "%s\n", index[row].line + pos);
+    MyFprintf(ptrLog, index[row].line + pos);
     fprintf(ptrLog, "SYNTAX ERROR on %zu row, %zu pos\n", row, pos);
     fprintf(ptrLog, "------SYNTAX ERROR END-----\n");
     return SYNTAX_ERROR;
@@ -1069,4 +1150,19 @@ ERROR_STATUSES LogNode(Node* ptrNode) {
     return OK;
 }
 
+ERROR_STATUSES MyFprintf(FILE* ptrFile, char* buffer) {
+    ASSERT(ptrFile, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(buffer,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
+    char* end = buffer;
+    for (; *end != '\0' && end - buffer < 10; end++);
+
+    char temp = *end;
+    *end = '\0';
+    
+    fprintf(ptrFile, "%s\n", buffer);
+    
+    *end = temp;
+
+    return OK;
+}
