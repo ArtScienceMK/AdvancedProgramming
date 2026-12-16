@@ -38,6 +38,8 @@ const String ReservedNames[] = {
     {.line = "рознь", .size =  strlen("рознь")},
     {.line = "мороз", .size =  strlen("мороз")},
     {.line = "копьё", .size =  strlen("копьё")},
+    {.line = "ров"  , .size =  strlen("ров")},
+    {.line = ";"    , .size =  strlen(";")},
 };
 
 // String s = {.line = "мяу", .size = sizeof("мяу") / sizeof("а")};
@@ -55,6 +57,7 @@ ERROR_STATUSES GetN(  Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES GetVar(Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetEmp(Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetA(  Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
 ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
@@ -68,7 +71,6 @@ ERROR_STATUSES HandleBrace(char** ptrBuffer, ArrToken* ptrTokens, size_t row, si
 
 ERROR_STATUSES HandleVar( char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos, 
                           String* index);
-
 
 ERROR_STATUSES ArrInsert(ArrToken* ptrTokens, NODE_TYPES nodeType, OP_TYPES opType, 
                          TreeElement_t val, char* varName);
@@ -132,7 +134,7 @@ ERROR_STATUSES GetG(Token** ptrToken, Node** ptrNode, String* index) {
 
     fprintf(ptrLog, "Started GetG: ptrToken: <%p>, nodeType: %i\n", ptrToken, node.nodeType);
     // exit(0);
-    RUN_SAFE(GetE(ptrToken, ptrNode, index));
+    RUN_SAFE(GetA(ptrToken, ptrNode, index));
 
     fprintf(ptrLog, "Ended GetG: ptrToken: <%p>\n", ptrToken);
     fflush(ptrLog);
@@ -411,6 +413,71 @@ ERROR_STATUSES GetEmp(Token** ptrToken, Node** ptrNode, String* index) {
     return OK;
 }
 
+ERROR_STATUSES GetA(Token** ptrToken, Node** ptrNode, String* index) {
+    ASSERT(ptrToken,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(*ptrToken, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrNode,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(index,     GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started A token: %p\n", *ptrToken);    
+
+    if (!(*ptrToken && (**ptrToken).node)) {
+        return OK;  //  Что-то по типу EMPTY_EXP???
+    }
+    do {
+        RUN_SAFE(GetVar(ptrToken, ptrNode, index));
+
+        debugNode = (**ptrToken).node;
+
+        fprintf(stderr, "GetA after calling GetVar, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetA after calling GetVar, *node:%p\n", debugNode);
+
+        if (!(*ptrToken && (**ptrToken).node &&  (**ptrToken).node->opType == OP_ASS)) {
+            return SyntaxError((**ptrToken).row, (**ptrToken).pos, index);
+        }
+
+        fprintf(stderr, "1 part := FOUND\n");
+            
+        Node* leftSon = *ptrNode; 
+        
+        *ptrNode = (*ptrNode)->parent;
+
+        *ptrNode = (**ptrToken).node;
+
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+
+        debugNode = *ptrNode;
+
+        fprintf(ptrLog, ":= FOUND\n");
+        LogNode(debugNode);
+
+        (**ptrNode).left = leftSon;
+
+        *ptrToken = *ptrToken + 1;
+
+        RUN_SAFE(GetE(ptrToken, &(**ptrNode).right, index)); 
+
+        debugNode = (**ptrToken).node;
+
+        fprintf(stderr, "GetA after calling GetE, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetA after calling GetE, *node:%p\n", debugNode);
+
+        if (!(*ptrToken && (**ptrToken).node && (**ptrToken).node->opType == OP_SEP)) {
+            return SyntaxError((**ptrToken).row, (**ptrToken).pos, index);
+        }
+    } while (*ptrToken && (**ptrToken).node && (**ptrToken).node->nodeType == VAR);
+
+    fprintf(ptrLog, "Ended GetA token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
     ASSERT(ptrText,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
@@ -442,6 +509,12 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
             }
             else if (RES_CMP(ch, 3)) {
                 HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 3, OP_DIV);
+            }
+            else if (RES_CMP(ch, 4)) {
+                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 4, OP_ASS);
+            }
+            else if (RES_CMP(ch, 5)) {
+                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 5, OP_SEP);
             }
             else if (IsVar(ch)) {
                 HandleVar(&ch, ptrTokens, row, pos, ptrText->index);
