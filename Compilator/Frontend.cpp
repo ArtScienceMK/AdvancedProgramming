@@ -46,13 +46,15 @@ const String ReservedNames[] = {
 
 //33
 
-ERROR_STATUSES GetG(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetE(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetG(  Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetE(  Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetT(  Token** ptrToken, Node** ptrNode, String* index);
 
-ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetN(Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetP(  Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetN(  Token** ptrToken, Node** ptrNode, String* index);
+
 ERROR_STATUSES GetVar(Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetEmp(Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
 ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
@@ -116,7 +118,8 @@ int main() {
     RUN_SAFE(TreeInit(&synTree));
 
     RUN_SAFE(RunSyntaxAnalysis(tokens, &synTree, srcText.index));
-    
+    // exit(0);
+
     RUN_SAFE(TreeVizDump(&synTree));
 
     RUN_SAFE(TreeDestroy(&synTree));
@@ -275,6 +278,11 @@ ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index) {
     Token token = **ptrToken;
     Node  curNode = *(token.node);
 
+    while (curNode.nodeType == EMPTY_NODE && curNode.opType == EMPTY_OP) {
+        RUN_SAFE(GetEmp(ptrToken, ptrNode, index));
+        token = **ptrToken;
+        curNode = *(token.node);
+    }
     if (curNode.nodeType == OP && curNode.opType == OP_OP_C_BRACE) {
         fprintf(ptrLog, "FOUND (\n");    
     
@@ -296,16 +304,6 @@ ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index) {
         fprintf(stderr, "*node: %p\n", debugNode);
 
         LogNode(debugNode);
-    }
-    else if (curNode.opType == EMPTY_OP ||
-             curNode.nodeType == OP    &&  (curNode.opType == OP_ADD || curNode.opType == OP_SUB)) {
-        
-        if (curNode.nodeType == CONST && curNode.opType == EMPTY_OP) {
-            RUN_SAFE(GetN(ptrToken, ptrNode, index));
-        }
-        else if (curNode.nodeType == VAR && curNode.opType == EMPTY_OP) {
-            RUN_SAFE(GetVar(ptrToken, ptrNode, index));
-        } 
     }
     else if (curNode.nodeType == CONST && curNode.opType == EMPTY_OP) {
             RUN_SAFE(GetN(ptrToken, ptrNode, index));
@@ -338,27 +336,12 @@ ERROR_STATUSES GetN(Token** ptrToken, Node** ptrNode, String* index) {
 
     Token token = **ptrToken;
     Node  node  = *(token.node);
-
-    int sign = 1;
-
-    if (node.nodeType == OP && (node.opType == OP_ADD || node.opType == OP_SUB)) {
-        if (node.opType == OP_SUB) {
-            sign = -1;
-        }
-
-        *ptrToken += 1;
-    }
-
-    token = **ptrToken;
-    node  = *((**ptrToken).node);
     
     if (!(node.nodeType == CONST && node.opType == EMPTY_OP)) {
         return SyntaxError(token.row, token.pos, index);
     }
 
     fprintf(ptrLog, "Just before insertion to tree token: %p\n", *ptrToken);
-
-    token.node->value *= sign;
 
     *ptrNode = token.node;
     // CONST(*ptrNode, token.node->value, NULL);
@@ -383,27 +366,12 @@ ERROR_STATUSES GetVar(Token** ptrToken, Node** ptrNode, String* index) {
 
     Token token = **ptrToken;
     Node  node  = *(token.node);
-
-    int sign = 1;
-
-    if (node.nodeType == OP && (node.opType == OP_ADD || node.opType == OP_SUB)) {
-        if (node.opType == OP_SUB) {
-            sign = -1;
-        }
-
-        *ptrToken += 1;
-    }
-
-    token = **ptrToken;
-    node  = *((**ptrToken).node);
     
     if (!(node.nodeType == VAR && node.opType == EMPTY_OP)) {
         return SyntaxError(token.row, token.pos, index);
     }
 
     fprintf(ptrLog, "(GetVar): Just before insertion to tree token: %p\n", *ptrToken);
-
-    token.node->value = sign;
 
     *ptrNode = token.node;
     // CONST(*ptrNode, token.node->value, NULL);
@@ -417,7 +385,27 @@ ERROR_STATUSES GetVar(Token** ptrToken, Node** ptrNode, String* index) {
     // exit(0);
     *ptrToken = *ptrToken + 1;
 
-    fprintf(ptrLog, "Ended GetN token: %p\n", *ptrToken);
+    fprintf(ptrLog, "Ended GetVar token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
+ERROR_STATUSES GetEmp(Token** ptrToken, Node** ptrNode, String* index) {
+    fprintf(ptrLog, "Started GetEmp token: %p\n", *ptrToken);
+
+    Token token = **ptrToken;
+    Node  node  = *(token.node);
+    
+    if (!(node.nodeType == EMPTY_NODE && node.opType == EMPTY_OP)) {
+        return SyntaxError(token.row, token.pos, index);
+    }
+
+    fprintf(ptrLog, "(GetEmp): Just before skipping: %p\n", *ptrToken);
+
+    *ptrToken = *ptrToken + 1;
+
+    fprintf(ptrLog, "Ended GetEmp token: %p\n", *ptrToken);
     fflush(ptrLog);
         
     return OK;
@@ -509,6 +497,18 @@ ERROR_STATUSES HandleN(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t
     if (afterBuffer != buffer) {
         fprintf(ptrLog, "(HandleN): scanned number successfully, got %i\n", val);
         
+        Token lastToken = ptrTokens->arr[ptrTokens->size - 1];
+
+        if (ptrTokens->size > 0 && (lastToken.node->opType == OP_SUB || lastToken.node->opType == OP_ADD) && 
+            (ptrTokens->size == 1 || ptrTokens->arr[ptrTokens->size - 2].node->nodeType == OP)) {
+
+            if (lastToken.node->opType == OP_SUB) {
+                val *= -1;
+            }
+
+            lastToken.node->nodeType = EMPTY_NODE;
+            lastToken.node->opType   = EMPTY_OP;
+        }
         ArrInsert(ptrTokens, CONST, EMPTY_OP, val, NULL);
     } else {
         return SyntaxError(row, pos, index);
@@ -595,7 +595,22 @@ ERROR_STATUSES HandleVar(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size
 
     fprintf(stderr, "(HandleVar): Got a varName: <%s>\n", varName);
 
-    ArrInsert(ptrTokens, VAR, EMPTY_OP, 0, varName);
+    int sign = 1;
+
+    Token lastToken = ptrTokens->arr[ptrTokens->size - 1];
+
+    if (ptrTokens->size > 0 && (lastToken.node->opType == OP_SUB || lastToken.node->opType == OP_ADD) && 
+        (ptrTokens->size == 1 || ptrTokens->arr[ptrTokens->size - 2].node->nodeType == OP)) {
+
+        if (lastToken.node->opType == OP_SUB) {
+            sign = -1;
+        }
+
+        lastToken.node->nodeType = EMPTY_NODE;
+        lastToken.node->opType   = EMPTY_OP;
+    }
+
+    ArrInsert(ptrTokens, VAR, EMPTY_OP, sign, varName);
 
     *ptrBuffer = buffer + strlen(varName);
 

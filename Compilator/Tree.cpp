@@ -291,7 +291,13 @@ ERROR_STATUSES TreeVerify(Tree* ptrTree) {
 ERROR_STATUSES TreeDump(Tree* ptrTree) {
     RUN_SAFE(TreeVerify(ptrTree));
     
-    return RecNodeDump(ptrTree->root);
+    fprintf(stderr, "----- BEGIN TREE DUMP ----------\n");
+
+    RUN_SAFE(RecNodeDump(ptrTree->root));
+
+    fprintf(stderr, "----- END TREE DUMP ----------\n");
+
+    return OK;
 }
 
 ERROR_STATUSES RecNodeDump(Node* ptrNode) {
