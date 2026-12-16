@@ -75,7 +75,7 @@ const char* DotFilename      = "dot.txt";
 const int   DotFileSize      = 20000;
 const int MaxDotLineSize     = 300;
 
-const char* TreeFilename     = "data.trq";
+const char* TreeFilename     = "dataSave.trq";
 const char* TreeSaveFilename = "dataSave.trq";
 
 const int TreeFileSize       = 20000;
@@ -117,6 +117,8 @@ const char* CommentsArr[] = {"Несложно заметить, что прои
 
 //     return 0;
 // }
+
+const int INT_POISON = 67;
 
 
 ERROR_STATUSES TreeInit(Tree* ptrTree) {
@@ -595,17 +597,15 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
     char* buffer      = NULL;
     size_t bufferSize = 0;
 
-    ERROR_STATUSES ReadFileErrorStatus = ReadFile(TreeFilename, &buffer, &bufferSize);
-
-    ASSERT(ReadFileErrorStatus == OK, GetErrorString(ReadFileErrorStatus), ReadFileErrorStatus);
+    RUN_SAFE(ReadFile(TreeFilename, &buffer, &bufferSize));
 
     fprintf(stderr, "(LoadTree): buffer: <%s>\n", buffer);
 
     char* curLine = (char*)calloc(MaxObjectLineSize, sizeof(*curLine));
 
-    ASSERT(curLine != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+    CHECK_MEM(curLine);
 
-    TreeElement_t curValue = NAN;
+    TreeElement_t curValue = INT_POISON;
     char info              = '\0';
 
     size_t bufferInd = 1;  //  wanna skip first '(', because we are already in root
@@ -620,7 +620,7 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
 
     for (; bufferInd < bufferSize && *(buffer + bufferInd) != '\0'; ) {
         ClearLine(curLine);
-        curValue =  NAN;
+        curValue =  INT_POISON;
         info     = '\0';
         
         if (*(buffer + bufferInd) == ')') {
@@ -647,9 +647,7 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
                 isLeftSon = false;
             }
 
-            ERROR_STATUSES NodeAddErrorStatus = NodeAdd(curNode, isLeftSon);
-
-            ASSERT(NodeAddErrorStatus == OK, GetErrorString(NodeAddErrorStatus), NodeAddErrorStatus);
+            RUN_SAFE(NodeAdd(curNode, isLeftSon));
 
             nNodes++;
 
@@ -679,7 +677,8 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
         // *(curLine + strlen(curLine) - 1) =1 '\0';
 
         info = curLine[0];
-
+        curNode->value = 0;
+        
         fprintf(stderr, "(LoadTree): bufferInd before: %zu, buffer: <%s>, curLine: <%s>, info: <%c>\n", 
             bufferInd, buffer + bufferInd, curLine, info);
 
@@ -840,10 +839,10 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
             }
         }
 
-        if (info != '\0' && !isalnum(info)) {
+        if (info != '\0' && curNode->opType != EMPTY_OP) {
             fprintf(stderr, "Short operator found! Continue...\n");
 
-            bufferInd += 4;  // -, + и т д
+            bufferInd += 1;  // -, + и т д
             continue;
         }
 
@@ -930,10 +929,6 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
         char* afterBuffer = NULL;
 
         curValue = strtol(curLine, &afterBuffer, 10);
-        // ERROR_STATUSES StringToDoubleErrorStatus = strtol(curLine, &curValue);
-
-        // ASSERT(StringToDoubleErrorStatus == OK || StringToDoubleErrorStatus == STRING_TO_DOUBLE_ERROR,
-        //        GetErrorString(StringToDoubleErrorStatus), StringToDoubleErrorStatus);
 
         if (afterBuffer == curLine) {
             fprintf(stderr, "(LoadTree): <%s> is not a number!\n", curLine);
@@ -952,7 +947,7 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
             fprintf(stderr, "(LoadTree): found value: %i\n", curValue);
         }
 
-        bufferInd += 3 + strlen(curLine);
+        bufferInd += strlen(curLine);
 
         fprintf(stderr, "(LoadTree): curNode: %p, curLine: <%s>, info: <%c>\n", curNode, curLine, info);
 

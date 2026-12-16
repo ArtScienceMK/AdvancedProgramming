@@ -27,7 +27,13 @@ struct SourceLocation {
 
 SourceLocation GetSourceLocation(void);
 
+#define OUT(...) fprintf(ptrOut, __VA_ARGS__);
+
 #ifdef DEBUG
+
+#define LOG(...) fprintf(ptrLog, __VA_ARGS__);
+
+#define ERRLOG(...) fprintf(stderr, __VA_ARGS__);
 
 #define ON_DEBUG(...) __VA_ARGS__
 
@@ -86,6 +92,8 @@ SourceLocation GetSourceLocation(void);
 #else
 
 #define LOG(...)
+
+#define ERRLOG(...)
 
 #define DEBUG_ARRAY(arr, leftBound, leftIndex, midIndex, rightIndex, rightBound, midValue, arrSize)
 

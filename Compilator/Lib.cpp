@@ -168,6 +168,7 @@ ERROR_STATUSES LogNode(Node* ptrNode) {
 
     fprintf(stderr, "(LOGNODE) nodeType: %i, opType: %c, val: %i, varName: <%s>\n",
                               ptrNode->nodeType, ptrNode->opType, ptrNode->value, ptrNode->varName);
+    fprintf(stderr, "------LOGNODE-------\n");
 
     fflush(stderr);
     

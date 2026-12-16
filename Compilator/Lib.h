@@ -30,6 +30,10 @@
 
 #endif
 
+#define CHECK_PTR(ptr) ASSERT(ptr, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+#define CHECK_MEM(ptr) ASSERT(ptr, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+
 #define ADD_LINE(buffer, ptrBufferInd, curLine) RUN_SAFE(AddLine(buffer, ptrBufferInd, curLine));
 
 #define ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine, ptrCurLineInd) RUN_SAFE(AddLineClean(buffer, ptrBufferInd, curLine, ptrCurLineInd));
