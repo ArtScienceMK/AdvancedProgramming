@@ -47,6 +47,7 @@ const String ReservedNames[] = {
     {.line = "ров"  , .size =  strlen("ров")},
     {.line = ";"    , .size =  strlen(";")},
     {.line = "ежели", .size =  strlen("ежели")},
+    {.line = "пока",  .size =  strlen("пока")},
 };
 
 // String s = {.line = "мяу", .size = sizeof("мяу") / sizeof("а")};
@@ -55,19 +56,21 @@ const String ReservedNames[] = {
 
 //33
 
-ERROR_STATUSES GetG(  Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetE(  Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetT(  Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetG(     Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetE(     Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetT(     Token** ptrToken, Node** ptrNode, String* index);
 
-ERROR_STATUSES GetP(  Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetN(  Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetP(     Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetN(     Token** ptrToken, Node** ptrNode, String* index);
 
-ERROR_STATUSES GetVar(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetEmp(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetA(  Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetIf( Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetOp( Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetBlk(Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetVar(   Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetEmp(   Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetA(     Token** ptrToken, Node** ptrNode, String* index);
+
+ERROR_STATUSES GetIf(    Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetOp(    Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetBlk(   Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetWhile( Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
 ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
@@ -534,7 +537,7 @@ ERROR_STATUSES GetIf(Token** ptrToken, Node** ptrNode, String* index) {
         fprintf(stderr, "GetIF after all IF, *node:%p\n", debugNode);
     } while (*ptrToken && (**ptrToken).node && (**ptrToken).node->nodeType == VAR);
 
-    fprintf(ptrLog, "Ended GetA token: %p\n", *ptrToken);
+    fprintf(ptrLog, "Ended GetIf token: %p\n", *ptrToken);
     fflush(ptrLog);
         
     return OK;
@@ -555,11 +558,15 @@ ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
     LogNode(debugNode);
 
     if (*ptrToken && (**ptrToken).node && ((**ptrToken).node->opType == OP_IF || 
-           (**ptrToken).node->nodeType == VAR)) {
+           (**ptrToken).node->opType == OP_WHILE) || (**ptrToken).node->nodeType == VAR) {
          
         if ((**ptrToken).node->opType == OP_IF) {
             fprintf(stderr, "GetOp: found IF!\n");
             RUN_SAFE(GetIf(ptrToken, ptrNode, index));        
+        }
+        else if ((**ptrToken).node->opType == OP_WHILE) {
+            fprintf(stderr, "GetOp: found WHILE!\n");
+            RUN_SAFE(GetWhile(ptrToken, ptrNode, index));        
         }
         else if ((**ptrToken).node->nodeType == VAR) {
             fprintf(stderr, "GetOp: found := !\n");
@@ -659,6 +666,58 @@ ERROR_STATUSES GetBlk(Token** ptrToken, Node** ptrNode, String* index) {
     return OK;
 }
 
+ERROR_STATUSES GetWhile(Token** ptrToken, Node** ptrNode, String* index) {
+    ASSERT(ptrToken,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(*ptrToken, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrNode,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(index,     GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started GetWhile token: %p\n", *ptrToken);    
+
+    if (*ptrToken && (**ptrToken).node && (**ptrToken).node->opType == OP_WHILE) {
+        CHECK_TYPE(OP, OP_WHILE);
+        *ptrNode = (**ptrToken).node;
+        
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        debugNode = *ptrNode;
+        LogNode(debugNode);
+        
+        *ptrToken += 1;
+
+        CHECK_TYPE(OP, OP_OP_C_BRACE);
+        *ptrToken += 1;
+
+        fprintf(stderr, "( part FOUND\n");
+        
+        RUN_SAFE(GetE(ptrToken, &(**ptrNode).left, index));
+        fprintf(ptrLog, "EXPRESSION FOUND\n");
+
+        CHECK_TYPE(OP, OP_CL_C_BRACE);
+        *ptrToken += 1;
+
+        CHECK_TYPE(OP, OP_OP_F_BRACE);
+        *ptrToken += 1;
+
+        RUN_SAFE(GetBlk(ptrToken, &(**ptrNode).right, index)); 
+        debugNode = (**ptrToken).node;
+
+        CHECK_TYPE(OP, OP_CL_F_BRACE);
+        *ptrToken += 1;
+
+        fprintf(stderr, "GetWhile after all WHILE, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetWhile after all WHILE, *node:%p\n", debugNode);
+    }
+
+    fprintf(ptrLog, "Ended GetWhile token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
     ASSERT(ptrText,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
@@ -704,6 +763,9 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         }
         else if (RES_CMP(ch, 6)) {
             SWITCH_OP(6, OP_IF);
+        }
+        else if (RES_CMP(ch, 7)) {
+            SWITCH_OP(7, OP_WHILE);
         }
         else if (IsVar(ch)) {
             HandleVar(&ch, ptrTokens, row, pos, ptrText->index);

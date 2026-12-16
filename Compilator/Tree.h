@@ -40,6 +40,7 @@ enum OP_TYPES {
     OP_IF         = 'I',
     OP_OP         = 'P',
     OP_BLK        = 'B',
+    OP_WHILE      = 'w',
 };
 
 enum EXTENSIONS {
