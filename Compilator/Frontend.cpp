@@ -73,6 +73,7 @@ ERROR_STATUSES GetOp(    Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetBlk(   Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetWhile( Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetFDef(  Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetFunc(  Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
 ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
@@ -576,8 +577,8 @@ ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
             RUN_SAFE(GetWhile(ptrToken, ptrNode, index));        
         }
         else if ((**ptrToken).node->opType == OP_F_DEF) {
-            fprintf(stderr, "GetOp: found OP_F_DEF!\n");
-            RUN_SAFE(GetFDef(ptrToken, ptrNode, index));
+            fprintf(stderr, "GetOp: found OP_F_DEF! GetFunc!!!\n");
+            RUN_SAFE(GetFunc(ptrToken, ptrNode, index));
         }
         else if ((**ptrToken).node->nodeType == VAR) {
             fprintf(stderr, "GetOp: found := !\n");
@@ -776,21 +777,62 @@ ERROR_STATUSES GetFDef(Token** ptrToken, Node** ptrNode, String* index) {
         CHECK_TYPE(OP, OP_CL_C_BRACE);
         *ptrToken += 1;
 
-        // CHECK_TYPE(OP, OP_OP_F_BRACE);
-        // *ptrToken += 1;
-
-        // RUN_SAFE(GetBlk(ptrToken, &(**ptrNode).right, index)); 
-        // debugNode = (**ptrToken).node;
-
-        // CHECK_TYPE(OP, OP_CL_F_BRACE);
-        // *ptrToken += 1;
-
         fprintf(stderr, "GetFDef after all DEF, *ptrToken:%p\n", *ptrToken);
 
         fprintf(stderr, "GetFDef after all DEF, *node:%p\n", debugNode);
     }
 
     fprintf(ptrLog, "Ended GetFDef token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
+ERROR_STATUSES GetFunc(Token** ptrToken, Node** ptrNode, String* index) {
+    ASSERT(ptrToken,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(*ptrToken, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrNode,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(index,     GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started GetFunc token: %p\n", *ptrToken);    
+
+    if (*ptrToken && (**ptrToken).node && (**ptrToken).node->opType == OP_F_DEF) {
+        CHECK_TYPE(OP, OP_F_DEF);
+        RUN_SAFE(GetFDef(ptrToken, ptrNode, index));
+
+        Node* leftSon = *ptrNode;
+
+        *ptrNode = (*ptrNode)->parent;
+
+        RUN_SAFE(NodeCreate(&*ptrNode, OP, OP_FUNC, 0, NULL, NULL, NULL, NULL));
+
+        (**ptrNode).left = leftSon; 
+        
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        debugNode = *ptrNode;
+        LogNode(debugNode);
+
+        CHECK_TYPE(OP, OP_OP_F_BRACE);
+        *ptrToken += 1;
+
+        RUN_SAFE(GetBlk(ptrToken, &(**ptrNode).right, index)); 
+        
+        fprintf(stderr, "GetFunc: rightSon:\n");
+        debugNode = (**ptrToken).node;
+        LogNode(debugNode);
+
+        CHECK_TYPE(OP, OP_CL_F_BRACE);
+        *ptrToken += 1;
+
+        fprintf(stderr, "GetFunc after all DEF, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetFunc after all DEF, *node:%p\n", debugNode);
+    }
+
+    fprintf(ptrLog, "Ended GetFunc token: %p\n", *ptrToken);
     fflush(ptrLog);
         
     return OK;

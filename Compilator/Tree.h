@@ -43,6 +43,7 @@ enum OP_TYPES {
     OP_WHILE      = 'w',
     OP_F_DEF      = 'd',
     OP_PARAM      = 'p',
+    OP_FUNC       = 'f',
 };
 
 enum EXTENSIONS {
