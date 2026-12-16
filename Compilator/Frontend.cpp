@@ -11,6 +11,12 @@
 #include "Lib.h"
 #include "Reader.h"
 
+#define CHECK_TYPE(nType, oType) if (!(*ptrToken && (**ptrToken).node &&  (**ptrToken).node->nodeType == nType)\ 
+                        && (**ptrToken).node->opType == oType) {\
+                return SyntaxError((**ptrToken).row, (**ptrToken).pos, index);}
+
+#define SWITCH_OP(ind, type) HandleOp(&ch, ptrTokens, row, pos, ptrText->index, ind, type);
+
 #define RET_SYN_ERROR return SyntaxError(row, pos, index);
 
 #define RES_CMP(s, i) (strncmp(s, ReservedNames[i].line, ReservedNames[i].size) == 0)
@@ -40,6 +46,7 @@ const String ReservedNames[] = {
     {.line = "копьё", .size =  strlen("копьё")},
     {.line = "ров"  , .size =  strlen("ров")},
     {.line = ";"    , .size =  strlen(";")},
+    {.line = "ежели", .size =  strlen("ежели")},
 };
 
 // String s = {.line = "мяу", .size = sizeof("мяу") / sizeof("а")};
@@ -58,6 +65,9 @@ ERROR_STATUSES GetN(  Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetVar(Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetEmp(Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetA(  Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetIf( Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetOp( Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetBlk(Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
 ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
@@ -134,7 +144,7 @@ ERROR_STATUSES GetG(Token** ptrToken, Node** ptrNode, String* index) {
 
     fprintf(ptrLog, "Started GetG: ptrToken: <%p>, nodeType: %i\n", ptrToken, node.nodeType);
     // exit(0);
-    RUN_SAFE(GetA(ptrToken, ptrNode, index));
+    RUN_SAFE(GetBlk(ptrToken, ptrNode, index));
 
     fprintf(ptrLog, "Ended GetG: ptrToken: <%p>\n", ptrToken);
     fflush(ptrLog);
@@ -422,12 +432,10 @@ ERROR_STATUSES GetA(Token** ptrToken, Node** ptrNode, String* index) {
     
     Node* debugNode = (**ptrToken).node;
 
-    fprintf(ptrLog, "Started A token: %p\n", *ptrToken);    
+    fprintf(ptrLog, "Started GetA token: %p\n", *ptrToken);    
+    fprintf(stderr, "Started GetA token: %p\n", *ptrToken);    
 
-    if (!(*ptrToken && (**ptrToken).node)) {
-        return OK;  //  Что-то по типу EMPTY_EXP???
-    }
-    do {
+    if (*ptrToken && (**ptrToken).node && (**ptrToken).node->nodeType == VAR) {
         RUN_SAFE(GetVar(ptrToken, ptrNode, index));
 
         debugNode = (**ptrToken).node;
@@ -467,12 +475,185 @@ ERROR_STATUSES GetA(Token** ptrToken, Node** ptrNode, String* index) {
 
         fprintf(stderr, "GetA after calling GetE, *node:%p\n", debugNode);
 
-        if (!(*ptrToken && (**ptrToken).node && (**ptrToken).node->opType == OP_SEP)) {
-            return SyntaxError((**ptrToken).row, (**ptrToken).pos, index);
-        }
+        CHECK_TYPE(OP, OP_SEP);
+        *ptrToken += 1;
+    }
+
+    fprintf(ptrLog, "Ended GetA token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
+ERROR_STATUSES GetIf(Token** ptrToken, Node** ptrNode, String* index) {
+    ASSERT(ptrToken,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(*ptrToken, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrNode,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(index,     GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started GetIf token: %p\n", *ptrToken);    
+
+    if (!(*ptrToken && (**ptrToken).node)) {
+        return OK;  //  Что-то по типу EMPTY_EXP???
+    }
+    do {
+        CHECK_TYPE(OP, OP_IF);
+        *ptrNode = (**ptrToken).node;
+        
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        debugNode = *ptrNode;
+        LogNode(debugNode);
+        
+        *ptrToken += 1;
+
+        CHECK_TYPE(OP, OP_OP_C_BRACE);
+        *ptrToken += 1;
+
+        fprintf(stderr, "( part FOUND\n");
+        
+        RUN_SAFE(GetE(ptrToken, &(**ptrNode).left, index));
+        fprintf(ptrLog, "EXPRESSION FOUND\n");
+
+        CHECK_TYPE(OP, OP_CL_C_BRACE);
+        *ptrToken += 1;
+
+        CHECK_TYPE(OP, OP_OP_F_BRACE);
+        *ptrToken += 1;
+
+        RUN_SAFE(GetBlk(ptrToken, &(**ptrNode).right, index)); 
+        debugNode = (**ptrToken).node;
+
+        CHECK_TYPE(OP, OP_CL_F_BRACE);
+        *ptrToken += 1;
+
+        fprintf(stderr, "GetIF after all IF, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetIF after all IF, *node:%p\n", debugNode);
     } while (*ptrToken && (**ptrToken).node && (**ptrToken).node->nodeType == VAR);
 
     fprintf(ptrLog, "Ended GetA token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
+ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
+    ASSERT(ptrToken,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(*ptrToken, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrNode,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(index,     GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+
+    Node* debugNode = (**ptrToken).node;
+    
+    fprintf(stderr, "GetOp started token: %p\n", *ptrToken);    
+    fprintf(ptrLog, "Started GetOp token: %p\n", *ptrToken);    
+
+    LogNode(debugNode);
+
+    if (*ptrToken && (**ptrToken).node && ((**ptrToken).node->opType == OP_IF || 
+           (**ptrToken).node->nodeType == VAR)) {
+         
+        if ((**ptrToken).node->opType == OP_IF) {
+            fprintf(stderr, "GetOp: found IF!\n");
+            RUN_SAFE(GetIf(ptrToken, ptrNode, index));        
+        }
+        else if ((**ptrToken).node->nodeType == VAR) {
+            fprintf(stderr, "GetOp: found := !\n");
+            RUN_SAFE(GetA(ptrToken, ptrNode, index));        
+        }
+
+        fprintf(stderr, "GetOp: successfuly callback first part of OP!\n");
+
+        Node* leftSon = *ptrNode; 
+        
+        *ptrNode = (*ptrNode)->parent;
+
+        RUN_SAFE(NodeCreate(&*ptrNode, OP, OP_OP, 0, NULL, NULL, NULL, NULL));
+
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        
+        debugNode = *ptrNode;
+
+        fprintf(stderr, "GetOp: OP NODE CREATED:\n");
+        LogNode(debugNode);
+
+        fprintf(stderr, "GetOp: Info about left son:\n");
+        LogNode(leftSon);
+
+        (**ptrNode).left = leftSon;
+        
+        fprintf(stderr, "GetOp: after all moves, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetOp: after all IF, *node:%p\n", debugNode);
+    };
+
+    fprintf(ptrLog, "Ended GetOp token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
+ERROR_STATUSES GetBlk(Token** ptrToken, Node** ptrNode, String* index) {
+    ASSERT(ptrToken,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(*ptrToken, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrNode,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(index,     GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+
+    Node* debugNode = (**ptrToken).node;
+    
+    fprintf(stderr, "GetBlk started token: %p\n", *ptrToken);    
+    fprintf(ptrLog, "Started GetBlk token: %p\n", *ptrToken);    
+
+    LogNode(debugNode);
+
+    RUN_SAFE(GetOp(ptrToken, ptrNode, index));
+
+    fprintf(stderr, "GetBlk first GetOp done, curNode:\n");    
+
+    debugNode = (**ptrToken).node;
+    LogNode(debugNode);
+
+    while (*ptrToken && (**ptrToken).node && ((**ptrToken).node->opType == OP_IF || 
+           (**ptrToken).node->nodeType == VAR)) {
+
+        Node* leftSon = *ptrNode; 
+        
+        *ptrNode = (*ptrNode)->parent;
+
+        RUN_SAFE(NodeCreate(&*ptrNode, OP, OP_BLK, 0, NULL, NULL, NULL, NULL));
+
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        
+        debugNode = *ptrNode;
+
+        fprintf(stderr, "GetOp: OP NODE CREATED:\n");
+        LogNode(debugNode);
+
+        fprintf(stderr, "GetOp: Info about left son:\n");
+        LogNode(leftSon);
+
+        (**ptrNode).left = leftSon;
+        
+        // Node* rightSon = NULL;
+
+        RUN_SAFE(GetOp(ptrToken, &(**ptrNode).right, index));
+
+        fprintf(stderr, "GetOp: Info about right son:\n");
+        LogNode((**ptrNode).right);
+
+        // (**ptrNode).right = rightSon;
+
+        fprintf(stderr, "GetOp: after all moves, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetOp: after all IF, *node:%p\n", debugNode);
+    };
+
+    fprintf(ptrLog, "Ended GetOp token: %p\n", *ptrToken);
     fflush(ptrLog);
         
     return OK;
@@ -482,48 +663,55 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
     ASSERT(ptrText,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
-    size_t pos = 0;
-    for (size_t row = 0; row < ptrText->maxLines; row++) {
-        char* ch = ptrText->index[row].line;
-        while (*ch != '$') {
-            pos = ch - ptrText->index[row].line;
-            fprintf(ptrLog, "(RunLexer) ch: <%s>, pos: %i\n", ch, pos);
+    size_t row = 0, pos = 0, curBegin = 0;
+    char* ch = ptrText->buffer;
 
-            if (isspace(*ch)) {
-                SkipSpaces(&ch);
-            } 
-            else if (IsBrace(*ch)) {
-                HandleBrace(&ch, ptrTokens, row, pos, ptrText->index);
-            }
-            else if (isdigit(*ch)) {
-                HandleN(&ch, ptrTokens, row, pos, ptrText->index);
-            } 
-            else if (RES_CMP(ch, 0)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 0, OP_ADD);
-            }
-            else if (RES_CMP(ch, 1)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 1, OP_SUB);
-            }
-            else if (RES_CMP(ch, 2)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 2, OP_MUL);
-            }
-            else if (RES_CMP(ch, 3)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 3, OP_DIV);
-            }
-            else if (RES_CMP(ch, 4)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 4, OP_ASS);
-            }
-            else if (RES_CMP(ch, 5)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 5, OP_SEP);
-            }
-            else if (IsVar(ch)) {
-                HandleVar(&ch, ptrTokens, row, pos, ptrText->index);
-            }
-            else {
-                return SyntaxError(row, pos, ptrText->index);
-            }
-            // ch++;
+    while (*ch != '$') {
+        fprintf(ptrLog, "(RunLexer) ch: <%s>, pos: %i\n", ch, pos);
+
+        if (*ch == '\n') {
+            row++;
+            curBegin = (ch - ptrText->buffer);
+        }   
+        pos = (ch - ptrText->buffer) - curBegin;
+
+        if (isspace(*ch)) {
+            SkipSpaces(&ch);
+        } 
+        else if (IsBrace(*ch)) {
+            HandleBrace(&ch, ptrTokens, row, pos, ptrText->index);
         }
+        else if (isdigit(*ch)) {
+            HandleN(&ch, ptrTokens, row, pos, ptrText->index);
+        } 
+        else if (RES_CMP(ch, 0)) {
+            SWITCH_OP(0, OP_ADD);
+        }
+        else if (RES_CMP(ch, 1)) {
+            SWITCH_OP(1, OP_SUB);
+        }
+        else if (RES_CMP(ch, 2)) {
+            SWITCH_OP(2, OP_MUL);
+        }
+        else if (RES_CMP(ch, 3)) {
+            SWITCH_OP(3, OP_DIV);
+        }
+        else if (RES_CMP(ch, 4)) {
+            SWITCH_OP(4, OP_ASS);
+        }
+        else if (RES_CMP(ch, 5)) {
+            SWITCH_OP(5, OP_SEP);
+        }
+        else if (RES_CMP(ch, 6)) {
+            SWITCH_OP(6, OP_IF);
+        }
+        else if (IsVar(ch)) {
+            HandleVar(&ch, ptrTokens, row, pos, ptrText->index);
+        }
+        else {
+            return SyntaxError(row, pos, ptrText->index);
+        }
+        // ch++;
     }
 
     fprintf(stderr, "----------END OF RUN LEXER----------\n");
@@ -535,8 +723,8 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         Node* node  = token.node;
 
         // fprintf(stderr, "token[%i]: node: %p\n", i, ptrTokens->arr[i].node);
-        fprintf(stderr, "Tokens[%i]: node: %p, nodeType: %c, opType: %c, val: %i\n",
-                         i, node, node->nodeType, node->opType, node->value);
+        fprintf(stderr, "Tokens[%i]: node: %p, nodeType: %i, opType: %c, val: %i, varName: <%s>\n",
+                         i, node, node->nodeType, node->opType, node->value, node->varName);
     }
 
     fprintf(stderr, "----------END OF RUN LEXER----------\n");

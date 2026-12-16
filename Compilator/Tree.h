@@ -37,6 +37,9 @@ enum OP_TYPES {
     OP_CL_F_BRACE = '}',
     OP_ASS        = '=',
     OP_SEP        = ';',
+    OP_IF         = 'I',
+    OP_OP         = 'P',
+    OP_BLK        = 'B',
 };
 
 enum EXTENSIONS {
