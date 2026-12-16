@@ -7,6 +7,7 @@
 #include "MyError.h"
 #include "MyAssert.h"
 #include "Reader.h"
+#include "Tree.h"
 #include "Lib.h"
 
 
@@ -135,6 +136,36 @@ ERROR_STATUSES ReadFile(const char* filename, char** ptrBuffer, size_t* ptrBuffe
 
     *ptrBuffer     = buffer;
     *ptrBufferSize = bufferSize;
+
+    return OK;
+}
+
+ERROR_STATUSES ReadFileReady(const char* filename, char* buffer, size_t* ptrBufferSize) {
+    ASSERT(filename      != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(buffer        != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrBufferSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    int fileDesc = open(filename, O_RDONLY);
+
+    ASSERT(fileDesc >= 0, GetErrorString(FILE_ACCESS_DENIED), FILE_ACCESS_DENIED);
+
+    size_t fileSize = 0;
+
+    ERROR_STATUSES GetFileSizeErrorStatus = GetFileSize(fileDesc, &fileSize);
+
+    ASSERT(GetFileSizeErrorStatus == OK, GetErrorString(GetFileSizeErrorStatus),
+           GetFileSizeErrorStatus);
+
+    size_t addSize = fileSize + sizeof(char);
+
+    ON_DEBUG(fprintf(stderr, "addSize: %zu\n", addSize);)
+    
+    int charsRead = read(fileDesc, buffer + *ptrBufferSize, sizeof(buffer[0]) * addSize);
+    // fclose(ptrFile);
+
+    buffer[*ptrBufferSize + addSize - 1] = '\0';
+
+    *ptrBufferSize = *ptrBufferSize + addSize;
 
     return OK;
 }

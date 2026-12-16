@@ -30,6 +30,10 @@
 
 #endif
 
+#define ADD_LINE(buffer, ptrBufferInd, curLine) RUN_SAFE(AddLine(buffer, ptrBufferInd, curLine));
+
+#define ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine, ptrCurLineInd) RUN_SAFE(AddLineClean(buffer, ptrBufferInd, curLine, ptrCurLineInd));
+
 
 ERROR_STATUSES ClearLine(char* line);
 ERROR_STATUSES AddLine(     char* buffer, size_t* ptrBufferSize, const char* toAdd);
@@ -39,6 +43,12 @@ ERROR_STATUSES UnlinkFile(const char* filename);
 
 ERROR_STATUSES WriteBufferToFile(const char* filename, char* buffer, size_t bufferSize);
 ERROR_STATUSES GetVizLen(   char* curLine, size_t* res);
+ERROR_STATUSES LogNode(Node* ptrNode);
 
+bool IsBrace(char ch);
+bool IsVar  (char* buffer);
 
-#endif
+ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
+ERROR_STATUSES MyFprintf(FILE* ptrFile, char* buffer);
+
+#endif /* _LIB_H */

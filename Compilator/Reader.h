@@ -17,6 +17,8 @@ ERROR_STATUSES ReadText(const char* filename, bool fillIndex, Text* ptrRes);
 ERROR_STATUSES ReadLinesText(Text* ptrText);
 
 ERROR_STATUSES ReadFile(const char* filename, char** ptrBuffer, size_t* ptrBufferSize);
+ERROR_STATUSES ReadFileReady(const char* filename, char* buffer, size_t* ptrBufferSize);
+
 ERROR_STATUSES GetFileSize(int fileDesc, size_t* ptrFileSize);
 
 size_t CountChar(char* buffer, char toFind);

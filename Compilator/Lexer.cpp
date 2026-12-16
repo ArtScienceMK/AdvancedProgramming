@@ -1,397 +1,97 @@
-#define MAINFILE
-
 #include <stdio.h>
 #include <ctype.h>
 #include <string.h>
+#include <glib.h>
 
 #include "MyError.h"
 #include "MyAssert.h"
-#include "Tree.h"
-#include "Lib.h"
+
 #include "Reader.h"
+#include "Tree.h"
 
+#include "Lib.h"
+#include "Lexer.h"
+
+#define SWITCH_OP(ind, type) HandleOp(&ch, ptrTokens, row, pos, ptrText->index, ind, type);
+#define RET_SYN_ERROR return SyntaxError(row, pos, index);
 #define RES_CMP(s, i) (strncmp(s, ReservedNames[i].line, ReservedNames[i].size) == 0)
-
-struct Token {
-    Node* node;
-    size_t row, pos;
-};
-
-struct ArrToken{
-    size_t size, capacity;
-    Token* arr;
-};
-
-const int MaxTokens = 1024;
-
-const char* sourceFilename = "code.ru";
-
-const char* LogFilename = "Lexer.log";
-FILE* ptrLog = NULL;
 
 const String ReservedNames[] = {
     {.line = "дружба", .size = strlen("дружба")},
     {.line = "рознь", .size =  strlen("рознь")},
     {.line = "мороз", .size =  strlen("мороз")},
     {.line = "копьё", .size =  strlen("копьё")},
+    {.line = "ров"  , .size =  strlen("ров")},
+    {.line = ";"    , .size =  strlen(";")},
+    {.line = "ежели", .size =  strlen("ежели")},
+    {.line = "пока",  .size =  strlen("пока")},
+    {.line = "труд",  .size =  strlen("труд")},
+    {.line = "зов",   .size =  strlen("зов")},
 };
 
-// String s = {.line = "мяу", .size = sizeof("мяу") / sizeof("а")};
-// const char* line = NULL;
-// int   p = 0;
-
-//33
-
-ERROR_STATUSES GetG(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetE(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index);
-ERROR_STATUSES GetN(Token** ptrToken, Node** ptrNode, String* index);
-
-ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens);
-ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index);
-
-ERROR_STATUSES HandleN(   char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos, String* index);
-ERROR_STATUSES HandleOp(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos,
-                        String* index, size_t opInd, OP_TYPES opType);
-
-ERROR_STATUSES HandleBrace(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos,
-                        String* index);
-
-
-ERROR_STATUSES ArrInsert(ArrToken* ptrTokens, NODE_TYPES nodeType, OP_TYPES opType, 
-                         TreeElement_t val, char* varName);
-
-ERROR_STATUSES ArrRealloc(ArrToken* ptrTokens);
-
-ERROR_STATUSES RunSyntaxAnalysis(ArrToken tokens, Tree* ptrTree, String* index);
-
-ERROR_STATUSES SkipSpaces(char** ptrBuffer);
-
-bool IsBrace(char ch);
-
-ERROR_STATUSES LogNode(Node* ptrNode);
-
-int main() {
-    ptrLog = fopen(LogFilename, "w+");
-
-    // fprintf(ptrLog, "size of дружба %zu\n", ReservedNames[0].size);
-    // exit(0);
-    // const char* string = "(2+3-6)*6$";
-
-    Text srcText = {};
-
-    RUN_SAFE(ReadText(sourceFilename, true, &srcText));
-
-    ArrToken tokens = {};
-    tokens.capacity = MaxTokens;
-    tokens.arr = (Token*) calloc(MaxTokens, sizeof(tokens.arr[0]));
-    
-    ASSERT(tokens.arr != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
-    
-    RUN_SAFE(RunLexer(&srcText, &tokens));
-    
-    for (int i = 0; i < tokens.size; i++) {
-        Token token = tokens.arr[i];
-        Node* node  = token.node;
-        
-        // fprintf(stderr, "token[%i]: node: %p\n", i, tokens.arr[i].node);
-        fprintf(stderr, "Tokens[%i]: node: %p, nodeType: %c, opType: %c, val: %i\n",
-            i, node, node->nodeType, node->opType, node->value);
-    }
-    
-    // exit(0);
-
-    Tree synTree = {};
-    RUN_SAFE(TreeInit(&synTree));
-
-    RUN_SAFE(RunSyntaxAnalysis(tokens, &synTree, srcText.index));
-    
-    RUN_SAFE(TreeVizDump(&synTree));
-
-    RUN_SAFE(TreeDestroy(&synTree));
-
-    return 0;
-}
-
-ERROR_STATUSES GetG(Token** ptrToken, Node** ptrNode, String* index) {
-    Node node = *((**ptrToken).node);
-
-    fprintf(ptrLog, "Started GetG: ptrToken: <%p>, nodeType: %i\n", ptrToken, node.nodeType);
-    // exit(0);
-    RUN_SAFE(GetE(ptrToken, ptrNode, index));
-
-    fprintf(ptrLog, "Ended GetG: ptrToken: <%p>\n", ptrToken);
-    fflush(ptrLog);
-
-    return OK;
-}
-
-ERROR_STATUSES GetE(Token** ptrToken, Node** ptrNode, String* index) {    
-    Node* debugNode = (**ptrToken).node;
-
-    fprintf(ptrLog, "Started GetE, ptrToken: %p\n", ptrToken);
-    LogNode(debugNode);
-
-    fflush(ptrLog);
-
-    RUN_SAFE(GetT(ptrToken, ptrNode, index));
-
-    debugNode = (**ptrToken).node;
-
-    fprintf(stderr, "GetE after calling first GetT, *ptrToken:%p\n", *ptrToken);
-
-    fprintf(stderr, "GetE after calling first GetT, *node:%p\n", debugNode);
-
-    LogNode(debugNode);
-    // exit(0);
-
-    while (*ptrToken && (**ptrToken).node &&  ((**ptrToken).node->opType == OP_ADD ||
-          (**ptrToken).node->opType == OP_SUB)) {
-
-        fprintf(stderr, "1 part +- FOUND\n");
-        
-        Node* leftSon = *ptrNode; 
-        
-        *ptrNode = (*ptrNode)->parent;
-
-        *ptrNode = (**ptrToken).node;
-
-        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
-
-        debugNode = *ptrNode;
-
-        fprintf(ptrLog, "+- FOUND\n");
-        LogNode(debugNode);
-
-        (**ptrNode).left = leftSon;
-
-        *ptrToken = *ptrToken + 1;
-
-        RUN_SAFE(GetT(ptrToken, &(**ptrNode).right, index)); 
-
-        fprintf(stderr, "(GetE): AFTER GetT\n");
-        fprintf(stderr, "(GetE): Just after T: ptrToken: %p\n", ptrToken);
-        fprintf(stderr, "(GetE): Just after T: *ptrToken: %p\n", *ptrToken);
-        
-        debugNode = (**ptrToken).node;
-        
-        fprintf(stderr, "Just after T: **ptrToken.node: %p\n", debugNode);
-
-        
-        LogNode(debugNode);
-
-        fprintf(stderr, "END OF DEBUG OUTPUT\n");
-        // exit(0);
-        
-        fflush(ptrLog);
-    }
-    
-    fprintf(stderr, "Ended GetE: ptrToken: %p\n", ptrToken);
-    fflush(ptrLog);
-
-    return OK;
-}
-
-ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index) {
-    Node* debugNode = (**ptrToken).node;
-
-    fprintf(ptrLog, "Started GetT, ptrToken: %p\n", ptrToken);
-
-    RUN_SAFE(GetP(ptrToken, ptrNode, index)); 
-
-    debugNode = (**ptrToken).node;
-
-    LogNode(debugNode);
-
-    while (*ptrToken && (**ptrToken).node &&  ((**ptrToken).node->opType == OP_MUL ||
-          (**ptrToken).node->opType == OP_DIV)) {
-
-        fprintf(ptrLog, "1 part */ FOUND\n");
-        
-        Node* leftSon = *ptrNode; 
-        
-        *ptrNode = (*ptrNode)->parent;
-
-        *ptrNode = (**ptrToken).node;
-
-        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
-        
-        debugNode = *ptrNode;
-
-        fprintf(stderr, "*/ FOUND:\n");
-        LogNode(debugNode);
-
-        (**ptrNode).left = leftSon;
-
-        *ptrToken += 1;
-
-        fprintf(stderr, "MOVE *ptrToken AFTER */\n");
-        fprintf(stderr, "*ptrToken: %p\n", *ptrToken);
-        
-        debugNode = (**ptrToken).node;
-        fprintf(stderr, "*node: %p\n", debugNode);
-
-        LogNode(debugNode);
-
-        RUN_SAFE(GetP(ptrToken, &(**ptrNode).right, index));
-        
-        // debugNode = *((**ptrToken).node);
-
-        fprintf(stderr, "Just after P: %p\n", *ptrToken);
-        // LogNode(debugNode);
-
-        fflush(ptrLog);
-    }
-
-    // exit(0);
-
-    fprintf(ptrLog, "Ended GetT: ptrToken: %p\n",  ptrToken);
-    fprintf(ptrLog, "Ended GetT: *ptrToken: %p\n", *ptrToken);
-    
-    debugNode = (**ptrToken).node;
-    LogNode(debugNode);
-
-    fflush(ptrLog);
-
-    return OK;
-}
-
-ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index) {
-    Node* debugNode = (**ptrToken).node;
-
-    fprintf(ptrLog, "Started GetP, ptrToken: %p\n", *ptrToken);
-
-    Token token = **ptrToken;
-    Node  curNode = *(token.node);
-
-    if (curNode.nodeType == OP && curNode.opType == OP_OP_C_BRACE) {
-        fprintf(ptrLog, "FOUND (\n");    
-    
-        *ptrToken += 1;
-        RUN_SAFE(GetE(ptrToken, ptrNode, index));
-        
-        fprintf(stderr, "END OF BRACE RECURSION\n");    
-
-        ASSERT((**ptrToken).node->nodeType == OP && (**ptrToken).node->opType == OP_CL_C_BRACE, 
-               GetErrorString(SYNTAX_ERROR), SyntaxError(token.row, token.pos, index));
-        fprintf(stderr, "FOUND )\n");    
-
-        *ptrToken += 1;
-
-        fprintf(stderr, "ptrToken after moving ptr after ): %p\n", ptrToken);
-        fprintf(stderr, "*ptrToken: %p\n", *ptrToken);
-        
-        debugNode = (**ptrToken).node;
-        fprintf(stderr, "*node: %p\n", debugNode);
-
-        LogNode(debugNode);
-    }
-    else if (curNode.nodeType == CONST && curNode.opType == EMPTY_OP ||
-             curNode.nodeType == OP    &&  (curNode.opType == OP_ADD || curNode.opType == OP_SUB)) {
-        RUN_SAFE(GetN(ptrToken, ptrNode, index));
-    } else {
-        return SyntaxError(token.row, token.pos, index);
-    }
-
-
-    fprintf(ptrLog, "Ended GetP val: ptrToken %p\n",  ptrToken);    
-    fprintf(ptrLog, "Ended GetP val: *ptrToken %p\n", *ptrToken);
-
-    debugNode = (**ptrToken).node;
-
-    fprintf(ptrLog, "Ended GetP val: *node %p\n", debugNode);
-    
-    fflush(ptrLog);
-    LogNode((**ptrToken).node);
-
-    fflush(ptrLog);
-
-    return OK;
-}
-
-ERROR_STATUSES GetN(Token** ptrToken, Node** ptrNode, String* index) {
-    fprintf(ptrLog, "Started GetN token: %p\n", *ptrToken);
-
-    Token token = **ptrToken;
-    Node  node  = *(token.node);
-
-    int sign = 1;
-
-    if (node.nodeType == OP && (node.opType == OP_ADD || node.opType == OP_SUB)) {
-        if (node.opType == OP_SUB) {
-            sign = -1;
-        }
-
-        *ptrToken += 1;
-    }
-
-    token = **ptrToken;
-    node  = *((**ptrToken).node);
-    
-    if (!(node.nodeType == CONST && node.opType == EMPTY_OP)) {
-        return SyntaxError(token.row, token.pos, index);
-    }
-
-    fprintf(ptrLog, "Just before insertion to tree token: %p\n", *ptrToken);
-
-    token.node->value *= sign;
-
-    *ptrNode = token.node;
-    // CONST(*ptrNode, token.node->value, NULL);
-
-    Node *debugNode = *ptrNode;
-
-    fprintf(ptrLog, "Added node to tree\n");
-
-    LogNode(debugNode);
-
-    // exit(0);
-    *ptrToken = *ptrToken + 1;
-
-    fprintf(ptrLog, "Ended GetN token: %p\n", *ptrToken);
-    fflush(ptrLog);
-        
-    return OK;
-}
 
 ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
     ASSERT(ptrText,   GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
     ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    
+    size_t row = 0, pos = 0, curBegin = 0;
+    char* ch = ptrText->buffer;
 
-    size_t pos = 0;
-    for (size_t row = 0; row < ptrText->maxLines; row++) {
-        char* ch = ptrText->index[row].line;
-        while (*ch != '$') {
-            pos = ch - ptrText->index[row].line;
-            fprintf(ptrLog, "(RunLexer) ch: <%s>, pos: %i\n", ch, pos);
+    while (*ch != '$') {
+        fprintf(stderr, "(RunLexer) ch: <%s>, pos: %i\n", ch, pos);
+        
+        if (*ch == '\n') {
+            row++;
+            curBegin = (ch - ptrText->buffer);
+        }   
+        pos = (ch - ptrText->buffer) - curBegin;
 
-            if (isspace(*ch)) {
-                SkipSpaces(&ch);
-            } 
-            else if (IsBrace(*ch)) {
-                HandleBrace(&ch, ptrTokens, row, pos, ptrText->index);
-            }
-            else if (isdigit(*ch)) {
-                HandleN(&ch, ptrTokens, row, pos, ptrText->index);
-            } 
-            else if (RES_CMP(ch, 0)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 0, OP_ADD);
-            }
-            else if (RES_CMP(ch, 1)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 1, OP_SUB);
-            }
-            else if (RES_CMP(ch, 2)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 2, OP_MUL);
-            }
-            else if (RES_CMP(ch, 3)) {
-                HandleOp(&ch, ptrTokens, row, pos, ptrText->index, 3, OP_DIV);
-            }
-            else {
-                return SyntaxError(row, pos, ptrText->index);
-            }
-            // ch++;
+        if (isspace(*ch)) {
+            SkipSpaces(&ch);
+        } 
+        else if (IsBrace(*ch)) {
+            HandleBrace(&ch, ptrTokens, row, pos, ptrText->index);
         }
+        else if (isdigit(*ch)) {
+            HandleN(&ch, ptrTokens, row, pos, ptrText->index);
+        } 
+        else if (RES_CMP(ch, 0)) {
+            SWITCH_OP(0, OP_ADD);
+        }
+        else if (RES_CMP(ch, 1)) {
+            SWITCH_OP(1, OP_SUB);
+        }
+        else if (RES_CMP(ch, 2)) {
+            SWITCH_OP(2, OP_MUL);
+        }
+        else if (RES_CMP(ch, 3)) {
+            SWITCH_OP(3, OP_DIV);
+        }
+        else if (RES_CMP(ch, 4)) {
+            SWITCH_OP(4, OP_ASS);
+        }
+        else if (RES_CMP(ch, 5)) {
+            SWITCH_OP(5, OP_SEP);
+        }
+        else if (RES_CMP(ch, 6)) {
+            SWITCH_OP(6, OP_IF);
+        }
+        else if (RES_CMP(ch, 7)) {
+            SWITCH_OP(7, OP_WHILE);
+        }
+        else if (RES_CMP(ch, 8)) {
+            SWITCH_OP(8, OP_F_DEF);
+        }
+        else if (RES_CMP(ch, 9)) {
+            SWITCH_OP(9, OP_F_CALL);
+        }
+        else if (IsVar(ch)) {
+            HandleVar(&ch, ptrTokens, row, pos, ptrText->index);
+        }
+        else {
+            return SyntaxError(row, pos, ptrText->index);
+        }
+        // ch++;
     }
 
     fprintf(stderr, "----------END OF RUN LEXER----------\n");
@@ -403,24 +103,24 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         Node* node  = token.node;
 
         // fprintf(stderr, "token[%i]: node: %p\n", i, ptrTokens->arr[i].node);
-        fprintf(stderr, "Tokens[%i]: node: %p, nodeType: %c, opType: %c, val: %i\n",
-                         i, node, node->nodeType, node->opType, node->value);
+        fprintf(stderr, "Tokens[%i]: node: %p, nodeType: %i, opType: %c, val: %i, varName: <%s>\n",
+                         i, node, node->nodeType, node->opType, node->value, node->varName);
     }
 
     fprintf(stderr, "----------END OF RUN LEXER----------\n");
 
     return OK;
 }
-// bool IsCyr(char c) {
-//     return c >= 'а'&& c <= ''
-// }
 
-ERROR_STATUSES SyntaxError(size_t row, size_t pos, String* index) {
-    fprintf(ptrLog, "------SYNTAX ERROR START-----\n");
-    fprintf(ptrLog, "%s\n", index[row].line + pos);
-    fprintf(ptrLog, "SYNTAX ERROR on %zu row, %zu pos\n", row, pos);
-    fprintf(ptrLog, "------SYNTAX ERROR END-----\n");
-    return SYNTAX_ERROR;
+ERROR_STATUSES SkipSpaces(char** ptrBuffer) {
+    ASSERT(ptrBuffer, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    char* buffer = *ptrBuffer;
+    
+    for (;isspace(*buffer); buffer++) ;
+
+    *ptrBuffer = buffer;
+    return OK;
 }
 
 ERROR_STATUSES HandleN(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos, String* index) {
@@ -432,12 +132,24 @@ ERROR_STATUSES HandleN(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t
 
     TreeElement_t val = strtol(buffer, &afterBuffer, 10);
 
-    fprintf(ptrLog, "(HandleN): started, buffer: %p, afterBuffer: %p, val: %i\n", buffer, afterBuffer, val);
-    fprintf(ptrLog, "(HandleN): started, buffer: <%s>, afterBuffer: <%s>\n", buffer, afterBuffer);
+    fprintf(stderr, "(HandleN): started, buffer: %p, afterBuffer: %p, val: %i\n", buffer, afterBuffer, val);
+    fprintf(stderr, "(HandleN): started, buffer: <%s>, afterBuffer: <%s>\n", buffer, afterBuffer);
     
     if (afterBuffer != buffer) {
-        fprintf(ptrLog, "(HandleN): scanned number successfully, got %i\n", val);
+        fprintf(stderr, "(HandleN): scanned number successfully, got %i\n", val);
         
+        Token lastToken = ptrTokens->arr[ptrTokens->size - 1];
+
+        if (ptrTokens->size > 0 && (lastToken.node->opType == OP_SUB || lastToken.node->opType == OP_ADD) && 
+            (ptrTokens->size == 1 || ptrTokens->arr[ptrTokens->size - 2].node->nodeType == OP)) {
+
+            if (lastToken.node->opType == OP_SUB) {
+                val *= -1;
+            }
+
+            lastToken.node->nodeType = EMPTY_NODE;
+            lastToken.node->opType   = EMPTY_OP;
+        }
         ArrInsert(ptrTokens, CONST, EMPTY_OP, val, NULL);
     } else {
         return SyntaxError(row, pos, index);
@@ -445,7 +157,7 @@ ERROR_STATUSES HandleN(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t
 
     *ptrBuffer = afterBuffer;
 
-    fprintf(ptrLog, "(HandleN): ended, buffer: %p\n", *ptrBuffer);
+    fprintf(stderr, "(HandleN): ended, buffer: %p\n", *ptrBuffer);
     
     return OK;
 }
@@ -458,7 +170,7 @@ ERROR_STATUSES HandleOp(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_
 
     char* buffer      = *ptrBuffer;
 
-    fprintf(ptrLog, "(HandleOp): started buffer: %p, <%s>\n", buffer, buffer);
+    fprintf(stderr, "(HandleOp): started buffer: %p, <%s>\n", buffer, buffer);
 
     ArrInsert(ptrTokens, OP, opType, 0, NULL);
 
@@ -475,7 +187,7 @@ ERROR_STATUSES HandleBrace(char** ptrBuffer, ArrToken* ptrTokens, size_t row, si
 
     char* buffer      = *ptrBuffer;
     
-    fprintf(ptrLog, "(HandleOp): started buffer: %p, <%s>\n", buffer, buffer);
+    fprintf(stderr, "(HandleOp): started buffer: %p, <%s>\n", buffer, buffer);
     
     OP_TYPES opType = EMPTY_OP;
 
@@ -488,7 +200,7 @@ ERROR_STATUSES HandleBrace(char** ptrBuffer, ArrToken* ptrTokens, size_t row, si
         case ('}'): opType = OP_CL_F_BRACE; break;
         
         default: {
-            return SyntaxError(row, pos, index);
+            RET_SYN_ERROR;
         }
     }
 
@@ -499,11 +211,58 @@ ERROR_STATUSES HandleBrace(char** ptrBuffer, ArrToken* ptrTokens, size_t row, si
     return OK;
 }
 
+ERROR_STATUSES HandleVar(char** ptrBuffer, ArrToken* ptrTokens, size_t row, size_t pos, 
+                        String* index) {
+
+    ASSERT(ptrBuffer, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    char* buffer      = *ptrBuffer;
+    
+    fprintf(stderr, "(HandleVar): started buffer: %p, <%s>\n", buffer, buffer);
+
+    GMatchInfo *matchInfo = NULL;
+
+    GRegex* regex = g_regex_new("^[А-Яа-яЁё]+[А-Яа-яЁё0-9]*", (GRegexCompileFlags)0, (GRegexMatchFlags)0, NULL);
+
+    if (!g_regex_match(regex, buffer, (GRegexMatchFlags)0, &matchInfo)) {
+        RET_SYN_ERROR;
+    }
+
+    gchar* varName = g_match_info_fetch(matchInfo, 0);
+
+    g_match_info_free(matchInfo);
+    g_regex_unref    (regex);
+
+    fprintf(stderr, "(HandleVar): Got a varName: <%s>\n", varName);
+
+    int sign = 1;
+
+    Token lastToken = ptrTokens->arr[ptrTokens->size - 1];
+
+    if (ptrTokens->size > 0 && (lastToken.node->opType == OP_SUB || lastToken.node->opType == OP_ADD) && 
+        (ptrTokens->size == 1 || ptrTokens->arr[ptrTokens->size - 2].node->nodeType == OP)) {
+
+        if (lastToken.node->opType == OP_SUB) {
+            sign = -1;
+        }
+
+        lastToken.node->nodeType = EMPTY_NODE;
+        lastToken.node->opType   = EMPTY_OP;
+    }
+
+    ArrInsert(ptrTokens, VAR, EMPTY_OP, sign, varName);
+
+    *ptrBuffer = buffer + strlen(varName);
+
+    return OK;
+}
+
 ERROR_STATUSES ArrInsert(ArrToken* ptrTokens, NODE_TYPES nodeType,
                          OP_TYPES opType, TreeElement_t val, char* varName) {
     ASSERT(ptrTokens, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
-    fprintf(ptrLog, "(ArrInsert): started, ptrTokens: %p, nodeType: %i, opType: %c, val: %i, varName: <%s>\n", 
+    fprintf(stderr, "(ArrInsert): started, ptrTokens: %p, nodeType: %i, opType: %c, val: %i, varName: <%s>\n", 
                      ptrTokens, nodeType, opType, val, varName);
 
                      
@@ -515,9 +274,9 @@ ERROR_STATUSES ArrInsert(ArrToken* ptrTokens, NODE_TYPES nodeType,
 
     RUN_SAFE(NodeCreate(&node, nodeType, opType, val, varName, NULL, NULL, NULL));
 
-    fprintf(ptrLog, "(ArrInsert): node created: %p on ind: %i\n", node, ptrTokens->size); 
+    fprintf(stderr, "(ArrInsert): node created: %p on ind: %i\n", node, ptrTokens->size); 
 
-    fprintf(ptrLog, "(ArrInsert): info about node: (type: %i, opType: %c, val: %i)\n",
+    fprintf(stderr, "(ArrInsert): info about node: (type: %i, opType: %c, val: %i)\n",
                      node->nodeType, node->opType, node->value); 
 
     ptrTokens->arr[ptrTokens->size].node = node;
@@ -526,14 +285,14 @@ ERROR_STATUSES ArrInsert(ArrToken* ptrTokens, NODE_TYPES nodeType,
     if (ptrTokens->size > 0) {
         Node* prevNode = ptrTokens->arr[ptrTokens->size - 1].node;
         
-        fprintf(ptrLog, "prevNode: %p\n", prevNode);
+        fprintf(stderr, "prevNode: %p\n", prevNode);
 
         if (prevNode != NULL) {
-            fprintf(ptrLog, "(ArrInsert): previous node: nodeType: %i, opType: %c, val: %i\n",
+            fprintf(stderr, "(ArrInsert): previous node: nodeType: %i, opType: %c, val: %i\n",
                 prevNode->nodeType, prevNode->opType, prevNode->value); 
 
             // exit(0);
-            fprintf(ptrLog, "(ArrInsert): previous node: nodeType: %i, opType: %c, val: %i, varName: %p\n",
+            fprintf(stderr, "(ArrInsert): previous node: nodeType: %i, opType: %c, val: %i, varName: %p\n",
                 prevNode->nodeType, prevNode->opType, prevNode->value, prevNode->varName); 
         }
     }
@@ -556,59 +315,5 @@ ERROR_STATUSES ArrRealloc(ArrToken* ptrTokens) {
         ptrTokens->capacity *= 2;
     }
 
-    return OK;
-}
-
-ERROR_STATUSES RunSyntaxAnalysis(ArrToken tokens, Tree* ptrTree, String* index) {
-    ASSERT(tokens.capacity >= tokens.size,  GetErrorString(ARR_CAP_SIZE), ARR_CAP_SIZE);
-
-    ASSERT(tokens.arr,  GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    ASSERT(ptrTree, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    ptrTree->size = tokens.size;
-    
-    RUN_SAFE(GetG(&tokens.arr, &ptrTree->root, index));
-
-    fprintf(ptrLog, "GetG callback successfully!\n");
-    
-    Node root = *(ptrTree->root);
-
-    fprintf(ptrLog, "node: %p, nodeType: %i, opType: %c, val: %i, varName: %p, left: %p, right: %p\n",
-                     ptrTree->root, root.nodeType, root.opType, root.value, root.varName, root.left, root.right);
-    
-    fflush(ptrLog);
-
-    return OK;
-}
-
-ERROR_STATUSES SkipSpaces(char** ptrBuffer) {
-    ASSERT(ptrBuffer, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    char* buffer = *ptrBuffer;
-    
-    for (;isspace(*buffer); buffer++) ;
-
-    *ptrBuffer = buffer;
-    return OK;
-}
-
-bool IsBrace(char ch) {
-    return ch == '(' || ch == ')' ||
-           ch == '[' || ch == ']' ||
-           ch == '{' || ch == '}'   ;
-}
-
-ERROR_STATUSES LogNode(Node* ptrNode) {
-    if (ptrNode == NULL) {
-        fprintf(stderr, "(LogNode): out of range!\n");
-        return OK;
-    }
-    // ASSERT(ptrNode, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    fprintf(stderr, "(LOGNODE) nodeType: %i, opType: %c, val: %i, varName: <%s>\n",
-                              ptrNode->nodeType, ptrNode->opType, ptrNode->value, ptrNode->varName);
-
-    fflush(stderr);
-    
     return OK;
 }

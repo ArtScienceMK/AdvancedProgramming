@@ -45,24 +45,18 @@
 
 #define CH(node, parent) RUN_SAFE(NodeCreate(&node, OP, OP_CH, NAN, NULL, NULL, NULL, parent));
 
+#define ADD_BUFF(s) strcpy(buffer + bufferSize, s);  bufferSize += strlen("s"); break;
     
-#include <fcntl.h>
 #include <stdio.h>
-#include <unistd.h>
 #include <string.h>
 #include <math.h>
 #include <ctype.h>
-#include <sys/stat.h>
     
 #include "MyError.h"
 #include "MyAssert.h"
 #include "Tree.h"
-#include "Lib.h"
 #include "Reader.h"
-
-#define ADD_LINE(buffer, ptrBufferInd, curLine) RUN_SAFE(AddLine(buffer, ptrBufferInd, curLine));
-
-#define ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine, ptrCurLineInd) RUN_SAFE(AddLineClean(buffer, ptrBufferInd, curLine, ptrCurLineInd));
+#include "Lib.h"
 
 int DUMP_CNT = 1;
 
@@ -87,6 +81,9 @@ const char* TreeSaveFilename = "dataSave.trq";
 const int TreeFileSize       = 20000;
 const int MaxTreeLineSize    = 200;
 
+const int MaxObjectLineSize      = 30;
+
+
 const char* TexSrcFilename   = "TreeTexSrc.tex";
 
 const char* TexDumpFilename  = "TreeTexDump";
@@ -98,10 +95,6 @@ const int MaxTexLineSize     = 300;
 const char* DatFilename      = "GraphicData.dat";
 const int   DatFileSize      = 50000;
 const int MaxDatLineSize     = 300;
-
-const int MaxObjectLineSize  = 30;
-const int MaxDefLineSize     = 600;
-const int MaxTraitsCnt       = 50;
 
 const int MaxOpLineSize      = 10;
 
@@ -322,7 +315,7 @@ ERROR_STATUSES TreePrint(Tree* ptrTree) {
 }
 
 ERROR_STATUSES RecNodePrint(Node* ptrNode) {
-    fprintf(stderr, "(%lf", ptrNode->value);
+    fprintf(stderr, "(%i", ptrNode->value);
 
     if (ptrNode->left != NULL) {
         RecNodePrint(ptrNode->left);
@@ -367,13 +360,13 @@ ERROR_STATUSES RecNodePrintToLine(Node* ptrNode, char* curLine, size_t* ptrCurLi
         }
         case CONST: {
 
-            RUN_SAFE(PrintDouble(ptrNode->value, curLine, &curLineInd));
+            RUN_SAFE(PrintInt(ptrNode->value, curLine, &curLineInd));
 
             break;
         }
         case VAR: {
-            sprintf(curLine + curLineInd, "\"%s\" ", ptrNode->varName);
-            curLineInd += strlen(ptrNode->varName) + 3;
+            sprintf(curLine + curLineInd, "%s", ptrNode->varName);
+            curLineInd += strlen(ptrNode->varName);
 
             break;
         }
@@ -581,133 +574,19 @@ ERROR_STATUSES GenerateDumpFilename(char** ptrFilename, EXTENSIONS extension) {
     return OK;
 }
 
-ERROR_STATUSES ClearLine(char* line) {
-    ASSERT(line != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
-    for (; *line != '\0'; line++) {
-        *line = '\0';
-    }
-
-    return OK;
-}
-
-ERROR_STATUSES AddLine(char* buffer, size_t* ptrBufferSize, const char* toAdd) {
-    ASSERT(buffer        != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    ASSERT(ptrBufferSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    ASSERT(toAdd         != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    int toAddLen = strlen(toAdd);  //  BUG (When curLine 2.000000, smth strange happens, after strcpy string disappears)
-
-    // fprintf(stderr, "(AddLine): BEFORE buffer: <%s>, size: %zu, wanna add: <%s> with size %zu\n", 
-    //                  buffer, *ptrBufferSize, toAdd, strlen(toAdd));
-
-    // fprintf(stderr, "(AddLine) toAdd BEFORE strcpy\n");
-
-    // for (int i = 0; i < toAddLen; i++) {
-    //     fprintf(stderr, "(AddLine): toAdd[%i]: <%c>\n", i, toAdd[i]);
-    // }
-
-    // fprintf(stderr, "(AddLine) BEFORE next %i bytes of buffer\n", toAddLen);
-
-    // for (int i = 0; i < strlen(toAdd); i++) {
-    //     fprintf(stderr, "(AddLine): buffer[%i]: <%c>\n", i, buffer[*ptrBufferSize + i]);
-    // }
-
-    char* ptrDest = buffer + *ptrBufferSize;
-    
-    // fprintf(stderr, "toAdd before copy: %p\n", toAdd);
-
-    strcpy(ptrDest, toAdd);
-
-    // fprintf(stderr, "toAdd after copy: %p\n", toAdd);
-
-    // fprintf(stderr, "(AddLine) toAdd AFTER strcpy\n");
-
-    // for (int i = 0; i < toAddLen; i++) {
-    //     fprintf(stderr, "(AddLine): toAdd[%i]: <%c>\n", i, toAdd[i]);
-    // }
-
-    // fprintf(stderr, "(AddLine): toAdd after strcpy: <%s>\n", toAdd);
-    
-    *ptrBufferSize += toAddLen;
-
-    // fprintf(stderr, "(AddLine): AFTER buffer: <%s>, size: %zu, added: <%s>\n", 
-    //                  buffer, *ptrBufferSize, toAdd);
-    return OK;
-}
-
-ERROR_STATUSES AddLineClean(char* buffer, size_t* ptrBufferSize, char* toAdd, size_t* ptrToAddSize) {
-    ASSERT(ptrToAddSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE)
-
-    ADD_LINE(buffer, ptrBufferSize, (const char*)toAdd);
-
-    RUN_SAFE(ClearLine(toAdd));
-
-    *ptrToAddSize = 0;
-
-    return OK;
-}
-
-ERROR_STATUSES UnlinkFile(const char* filename) {
-    ASSERT(filename != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    fprintf(stderr, "(UnlinkFile): wanna unlink (or create) file: <%s>\n", filename);
-
-    int fileDesc = open(filename, O_WRONLY | O_CREAT | O_TRUNC, S_IRWXU); //  unlink
-
-    ASSERT(fileDesc >= 0, GetErrorString(FILE_ACCESS_DENIED), FILE_ACCESS_DENIED);
-
-    close(fileDesc);
-
-    return OK;
-}
-
-ERROR_STATUSES WriteBufferToFile(const char* filename, char* buffer, size_t bufferSize) {
-    ASSERT(filename != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    
-    ASSERT(buffer   != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    int fileDesc = open(filename, O_CREAT | O_WRONLY);  // Дед, почему нельзя ставить просто w
-
-    ASSERT(fileDesc >= 0, GetErrorString(FILE_ACCESS_DENIED), FILE_ACCESS_DENIED);
-
-    ON_DEBUG(fprintf(stderr, "(WriteBufferToFile): bufferSize: %zu\n", bufferSize);)
-    ON_DEBUG(fprintf(stderr, "(WriteBufferToFile): buffer:\n");)
-
-    for (int i = 0; i < bufferSize; i++) {
-        ON_DEBUG(fprintf(stderr, "<%c> has number %i\n", buffer[i], buffer[i]);)
-    }
-    // const char* s = "MEOW\n";
-    write(fileDesc, buffer, sizeof(buffer[0]) * bufferSize);  //  Почему не пишет, коли в буфере все ок
-    
-    close(fileDesc);
-
-    return OK;
-}
 
 ERROR_STATUSES SaveTree(Tree* ptrTree) {
-    ERROR_STATUSES TreeVerifyErrorStatus = TreeVerify(ptrTree);
-
-    ASSERT(TreeVerifyErrorStatus == OK, GetErrorString(TreeVerifyErrorStatus),
-           TreeVerifyErrorStatus);
+    RUN_SAFE(TreeVerify(ptrTree));
     
     char* buffer = NULL;
-
     size_t bufferSize = 0;
 
-    ERROR_STATUSES GenerateTreeFileErrorStatus = GenerateTreeFile(ptrTree, &buffer, &bufferSize);
+    RUN_SAFE(GenerateTreeFile(ptrTree, &buffer, &bufferSize));
 
-    ASSERT(GenerateTreeFileErrorStatus == OK, GetErrorString(GenerateTreeFileErrorStatus),
-           GenerateTreeFileErrorStatus);
+    RUN_SAFE(UnlinkFile(TreeSaveFilename));
 
-    ERROR_STATUSES UnlinkFileErrorStatus = UnlinkFile(TreeSaveFilename);
-
-    ASSERT(UnlinkFileErrorStatus == OK, GetErrorString(UnlinkFileErrorStatus), UnlinkFileErrorStatus);
-
-    ERROR_STATUSES WriteBufferToFileErrorStatus = WriteBufferToFile(TreeSaveFilename, buffer, bufferSize);
-
-    ASSERT(WriteBufferToFileErrorStatus == OK, GetErrorString(WriteBufferToFileErrorStatus),
-           WriteBufferToFileErrorStatus);
+    RUN_SAFE(WriteBufferToFile(TreeSaveFilename, buffer, bufferSize));
 
     return OK;
 }
@@ -783,7 +662,7 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
             }
         }
 
-        if (!sscanf(buffer + bufferInd, "\"%[^\"]\"", curLine)) {
+        if (!sscanf(buffer + bufferInd, "%[^()]", curLine)) {
             fprintf(stderr, "(LoadTree): cannot read expression, buffer: <%s>\n", buffer + bufferInd);
 
             if (sscanf(buffer + bufferInd, "%[^)]", curLine) && strcmp(curLine, "nil") == 0) {
@@ -840,8 +719,119 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
                 curNode->opType   = OP_POW;
                 break;
             }
+            case ('('): {
+                fprintf(stderr, "Found (!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_OP_C_BRACE;
+                break;
+            }
+            case (')'): {
+                fprintf(stderr, "Found )!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_CL_C_BRACE;
+                break;
+            }
+            case ('['): {
+                fprintf(stderr, "Found [!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_OP_S_BRACE;
+                break;
+            }
+            case (']'): {
+                fprintf(stderr, "Found ]!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_CL_S_BRACE;
+                break;
+            }
+            case ('{'): {
+                fprintf(stderr, "Found {!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_OP_F_BRACE;
+                break;
+            }
+            case ('}'): {
+                fprintf(stderr, "Found }!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_CL_F_BRACE;
+                break;
+            }
+            case ('='): {
+                fprintf(stderr, "Found =!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_ASS;
+                break;
+            }
+            case (';'): {
+                fprintf(stderr, "Found ;!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_SEP;
+                break;
+            }
+            case ('I'): {
+                fprintf(stderr, "Found if!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_IF;
+                break;
+            }
+            case ('P'): {
+                fprintf(stderr, "Found OP!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_OP;
+                break;
+            }case ('B'): {
+                fprintf(stderr, "Found blk!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_BLK;
+                break;
+            }
+            case ('w'): {
+                fprintf(stderr, "Found w!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_WHILE;
+                break;
+            }
+            case ('d'): {
+                fprintf(stderr, "Found f def!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_F_DEF;
+                break;
+            }
+            case ('p'): {
+                fprintf(stderr, "Found param!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_PARAM;
+                break;
+            }
+            case ('f'): {
+                fprintf(stderr, "Found func!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_FUNC;
+                break;
+            }
+            case ('z'): {
+                fprintf(stderr, "Found f call!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_F_CALL;
+                break;
+            }
             default: {
-                if (isalpha(info) || isdigit(info)) {
+                if (isalpha(info) || isdigit(info) || IsVar(curLine)) {
                     break;
                 }
                 else {
@@ -933,17 +923,19 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
         if (curNode->nodeType == OP && isalpha(info)) {
             fprintf(stderr, "Found an operator! Continue...\n");
 
-            bufferInd += strlen(curLine) + 3;
+            bufferInd += strlen(curLine);
             continue;
         }
 
-        curValue = strtol(curLine, NULL, 10);
+        char* afterBuffer = NULL;
+
+        curValue = strtol(curLine, &afterBuffer, 10);
         // ERROR_STATUSES StringToDoubleErrorStatus = strtol(curLine, &curValue);
 
         // ASSERT(StringToDoubleErrorStatus == OK || StringToDoubleErrorStatus == STRING_TO_DOUBLE_ERROR,
         //        GetErrorString(StringToDoubleErrorStatus), StringToDoubleErrorStatus);
 
-        if (isnan(curValue)) {
+        if (afterBuffer == curLine) {
             fprintf(stderr, "(LoadTree): <%s> is not a number!\n", curLine);
 
             curNode->nodeType = VAR;
@@ -952,12 +944,12 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
             fprintf(stderr, "(LoadTree): found variable with name: <%s>\n", curLine);
         }
         else {
-            fprintf(stderr, "(LoadTree): value %lf!\n", curValue);
+            fprintf(stderr, "(LoadTree): value %i!\n", curValue);
 
             curNode->nodeType = CONST;
             curNode->value    = curValue;
 
-            fprintf(stderr, "(LoadTree): found value: %lf\n", curValue);
+            fprintf(stderr, "(LoadTree): found value: %i\n", curValue);
         }
 
         bufferInd += 3 + strlen(curLine);
@@ -968,36 +960,6 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
     }
 
     ptrTree->size = nNodes;
-
-    return OK;
-}
-
-ERROR_STATUSES ReadFileReady(const char* filename, char* buffer, size_t* ptrBufferSize) {
-    ASSERT(filename      != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    ASSERT(buffer        != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    ASSERT(ptrBufferSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    int fileDesc = open(filename, O_RDONLY);
-
-    ASSERT(fileDesc >= 0, GetErrorString(FILE_ACCESS_DENIED), FILE_ACCESS_DENIED);
-
-    size_t fileSize = 0;
-
-    ERROR_STATUSES GetFileSizeErrorStatus = GetFileSize(fileDesc, &fileSize);
-
-    ASSERT(GetFileSizeErrorStatus == OK, GetErrorString(GetFileSizeErrorStatus),
-           GetFileSizeErrorStatus);
-
-    size_t addSize = fileSize + sizeof(char);
-
-    ON_DEBUG(fprintf(stderr, "addSize: %zu\n", addSize);)
-    
-    int charsRead = read(fileDesc, buffer + *ptrBufferSize, sizeof(buffer[0]) * addSize);
-    // fclose(ptrFile);
-
-    buffer[*ptrBufferSize + addSize - 1] = '\0';
-
-    *ptrBufferSize = *ptrBufferSize + addSize;
 
     return OK;
 }
@@ -1055,65 +1017,62 @@ ERROR_STATUSES CropLastChar(char* curLine, size_t* ptrCurLineInd) {
     return OK;
 }
 
-ERROR_STATUSES GetVizLen(   char* curLine, size_t* ptrRes) {
-    ASSERT(curLine != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-    ASSERT(ptrRes  != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
-
-    size_t res = 0;
-
-    char* ch = curLine;
-
-    for (; *ch != '\0'; ch++) {
-        res++;
-        if ((*ch) & 0x80) {
-            ch++;  // skip one byte, if cyrillic
-        }
-    }
-
-    *ptrRes = res;
-
-    return OK;
-}
-
 ERROR_STATUSES PrintOpType(OP_TYPES opType, char* buffer, size_t* ptrBufferSize) {
     ASSERT(ptrBufferSize != NULL, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
 
     size_t bufferSize = *ptrBufferSize;
     
     switch (opType) {
-        case (OP_ADD):    strcpy(buffer + bufferSize, "+");  bufferSize += strlen("+"); break;
+        case (OP_ADD):    ADD_BUFF("+");
+        case (OP_SUB):    ADD_BUFF("-");
 
-        case (OP_SUB):    strcpy(buffer + bufferSize,  "-"); bufferSize += strlen("-"); break;
+        case (OP_MUL):    ADD_BUFF("*");
+        case (OP_DIV):    ADD_BUFF("/");
 
-        case (OP_MUL):    strcpy(buffer + bufferSize,  "*"); bufferSize += strlen("*"); break;
+        case (OP_POW):    ADD_BUFF("^");
+        case (OP_LOG):    ADD_BUFF("log");
 
-        case (OP_DIV):    strcpy(buffer + bufferSize,  "/"); bufferSize += strlen("/"); break;
+        case (OP_SIN):    ADD_BUFF("sin");
+        case (OP_COS):    ADD_BUFF("cos");
 
-        case (OP_POW):    strcpy(buffer + bufferSize,  "^"); bufferSize += strlen("^"); break;
+        case (OP_TG):     ADD_BUFF("tg");
+        case (OP_CTG):    ADD_BUFF("ctg");
 
-        case (OP_LOG):    strcpy(buffer + bufferSize, "log"); bufferSize += strlen("log"); break;
+        case (OP_ARCSIN): ADD_BUFF("arcsin");
+        case (OP_ARCCOS): ADD_BUFF("arccos");
 
-        case (OP_SIN):    strcpy(buffer + bufferSize, "sin"); bufferSize += strlen("sin"); break;
+        case (OP_ARCTG):  ADD_BUFF("arctg");
+        case (OP_ARCCTG): ADD_BUFF("arcctg");
 
-        case (OP_COS):    strcpy(buffer + bufferSize, "cos"); bufferSize += strlen("cos"); break;
+        case (OP_SH):     ADD_BUFF("sh");
+        case (OP_CH):     ADD_BUFF("ch");
 
-        case (OP_TG):     strcpy(buffer + bufferSize, "tg"); bufferSize += strlen("tg"); break;
+        case (OP_TH):     ADD_BUFF("th");
 
-        case (OP_CTG):    strcpy(buffer + bufferSize, "ctg"); bufferSize += strlen("ctg"); break;
+        case (OP_OP_C_BRACE):     ADD_BUFF("(");
+        case (OP_CL_C_BRACE):     ADD_BUFF(")");
 
-        case (OP_ARCSIN): strcpy(buffer + bufferSize, "arcsin"); bufferSize += strlen("arcsin"); break;
+        case (OP_OP_S_BRACE):     ADD_BUFF("[");
+        case (OP_CL_S_BRACE):     ADD_BUFF("]");
 
-        case (OP_ARCCOS): strcpy(buffer + bufferSize, "arccos"); bufferSize += strlen("arccos"); break;
+        case (OP_OP_F_BRACE):     ADD_BUFF("{");
+        case (OP_CL_F_BRACE):     ADD_BUFF("}");
 
-        case (OP_ARCTG):  strcpy(buffer + bufferSize, "arctg"); bufferSize += strlen("arctg"); break;
+        case (OP_ASS):            ADD_BUFF("=");
+        case (OP_SEP):            ADD_BUFF(";");
 
-        case (OP_ARCCTG): strcpy(buffer + bufferSize, "arcctg"); bufferSize += strlen("arcctg"); break;
+        case (OP_IF):             ADD_BUFF("I");
+        case (OP_OP):             ADD_BUFF("P");
 
-        case (OP_SH):     strcpy(buffer + bufferSize, "sh"); bufferSize += strlen("sh"); break;
+        case (OP_BLK):            ADD_BUFF("B");
+        case (OP_WHILE):          ADD_BUFF("w");
 
-        case (OP_CH):     strcpy(buffer + bufferSize, "ch"); bufferSize += strlen("ch"); break;
+        case (OP_F_DEF):          ADD_BUFF("d");
+        case (OP_PARAM):          ADD_BUFF("p");
 
-        case (OP_TH):     strcpy(buffer + bufferSize, "th"); bufferSize += strlen("th"); break;
+        case (OP_FUNC):           ADD_BUFF("f");
+        case (OP_F_CALL):         ADD_BUFF("z");
+
         default:
             return UNKNOWN_OP_TYPE;
     }
@@ -1133,9 +1092,30 @@ ERROR_STATUSES PrintDouble(double value, char* buffer, size_t* ptrBufferSize) {
 
     sprintf(tempBuffer, "%lf", value);
 
-    strcpy(buffer, tempBuffer);
+    strcpy(buffer + *ptrBufferSize, tempBuffer);
 
     *ptrBufferSize = *ptrBufferSize + strlen(tempBuffer);
+
+    free(tempBuffer);
+
+    return OK;
+}
+
+ERROR_STATUSES PrintInt(int value, char* buffer, size_t* ptrBufferSize) {
+    ASSERT(buffer       , GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+    ASSERT(ptrBufferSize, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
+
+    char* tempBuffer = (char*) calloc(MaxConstLineSize, sizeof(tempBuffer[0]));
+
+    ASSERT(tempBuffer != NULL, GetErrorString(NOT_ENOUGH_MEMORY), NOT_ENOUGH_MEMORY);
+
+    sprintf(tempBuffer, "%i", value);
+
+    strcpy(buffer + *ptrBufferSize, tempBuffer);
+
+    *ptrBufferSize = *ptrBufferSize + strlen(tempBuffer);
+    
+    fprintf(stderr, "(PrintInt): buffer after adding: <%s> size: %zu\n", buffer, *ptrBufferSize);
 
     free(tempBuffer);
 
@@ -1358,7 +1338,7 @@ ERROR_STATUSES TreeDumpBuf(Tree* ptrTree, char** ptrBuffer, size_t* ptrBufferSiz
 }
 
 ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd, char* curLine, size_t* ptrCurLineInd) {
-    fprintf(stderr, "(RecNodeTexDump): started in ptrNode: %p, nodeType: %c, opType: %c,  value: %lf, varName: <%s>, left: %p, right: %p\n",
+    fprintf(stderr, "(RecNodeTexDump): started in ptrNode: %p, nodeType: %c, opType: %c,  value: %i, varName: <%s>, left: %p, right: %p\n",
                     ptrNode, ptrNode->nodeType, ptrNode->opType, ptrNode->value, ptrNode->varName, ptrNode->left, ptrNode->right);
     
     fprintf(stderr, "(RecNodeTexDump): curBuffer <%s> having size %zu \n", buffer, *ptrBufferInd);
@@ -1373,7 +1353,7 @@ ERROR_STATUSES RecNodeTexDump(Node* ptrNode, char* buffer, size_t* ptrBufferInd,
         case CONST: {
             fprintf(stderr, "(RecNodeTexDump): CONST found\n");
             
-            sprintf(curLine, "%lg", ptrNode->value);
+            sprintf(curLine, "%i", ptrNode->value);
             fprintf(stderr, "(RecNodeTexDump): wanna print <%s>, with size %zu \n", curLine, strlen(curLine));
             ADD_LINE_CLEAN(buffer, ptrBufferInd, curLine, ptrCurLineInd);
             fprintf(stderr, "(RecNodeTexDump): buffer after adding <%s>, size: %zu \n", buffer, *ptrBufferInd);
@@ -2786,7 +2766,7 @@ ERROR_STATUSES FoldConst(Node** ptrNode) {
         return OK;
     }
 
-    ON_DEBUG(fprintf(stderr, "(FoldConst): started in ptrNode: %p, node has type: %c, op type: %c, value: %lf, varName: <%s>, left: %p, right: %p\n",
+    ON_DEBUG(fprintf(stderr, "(FoldConst): started in ptrNode: %p, node has type: %c, op type: %c, value: %i, varName: <%s>, left: %p, right: %p\n",
                      ptrNode, node->nodeType, node->opType, node->value, node->varName, node->left, node->right);)
 
     RUN_SAFE(FoldConst(&node->left));

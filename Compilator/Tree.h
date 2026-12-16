@@ -113,6 +113,8 @@ ERROR_STATUSES CropLastChar(char* curLine, size_t* ptrCurLineInd);
 ERROR_STATUSES PrintOpType(OP_TYPES opType,     char* buffer, size_t* ptrBufferSize);
 ERROR_STATUSES PrintDouble(double value, char* buffer, size_t* ptrBufferSize);
 
+ERROR_STATUSES PrintInt(int value, char* buffer, size_t* ptrBufferSize);
+
 ERROR_STATUSES NodeCopy(   Node** ptrRes, Node* node);
 
 ERROR_STATUSES NodeReplace(Node** dest, Node* src);
