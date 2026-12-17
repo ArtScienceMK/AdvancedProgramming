@@ -829,6 +829,20 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
                 curNode->opType   = OP_F_CALL;
                 break;
             }
+            case ('h'): {
+                fprintf(stderr, "Found input!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_IN;
+                break;
+            }
+            case ('O'): {
+                fprintf(stderr, "Found output!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_OUT;
+                break;
+            }
             default: {
                 if (isalpha(info) || isdigit(info) || IsVar(curLine)) {
                     break;
@@ -1067,6 +1081,9 @@ ERROR_STATUSES PrintOpType(OP_TYPES opType, char* buffer, size_t* ptrBufferSize)
 
         case (OP_FUNC):           ADD_BUFF("f");
         case (OP_F_CALL):         ADD_BUFF("z");
+
+        case (OP_IN):             ADD_BUFF("h");
+        case (OP_OUT):            ADD_BUFF("O");
 
         default:
             return UNKNOWN_OP_TYPE;

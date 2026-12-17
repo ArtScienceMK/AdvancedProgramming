@@ -23,6 +23,8 @@ struct VarTable {
     size_t size, capacity;    
 };
 
+int NEXT_LABEL = 1;
+
 const int MaxVarCnt = 6;
 VarTable VarTab = {};
 
@@ -44,9 +46,16 @@ ERROR_STATUSES VarTabInsert(char* varName);
 ERROR_STATUSES VarTabRealloc(void);
 
 ERROR_STATUSES ExecAriphm(Node* node, const char* s);
-ERROR_STATUSES ExecAssign(Node* node); 
+ERROR_STATUSES ExecAssign(Node* node);
+ 
+ERROR_STATUSES ExecIf     (Node* node);
+ERROR_STATUSES ExecWhile  (Node* node);
 
 ERROR_STATUSES ExecDefault(Node* node);
+
+ERROR_STATUSES ExecIn     (Node* node);
+ERROR_STATUSES ExecOut    (Node* node);
+
 
 int main() {
     ptrLog = fopen(LogFilename, "w+");
@@ -75,7 +84,11 @@ ERROR_STATUSES RunProgram(Tree* ptrTree) {
 
     RUN_SAFE(TreeVerify(ptrTree));
 
-    return ExecNode(ptrTree->root, PUSH);
+    RUN_SAFE(ExecNode(ptrTree->root, PUSH));
+
+    OUT("HALT\n");
+
+    return OK;
 }
 
 ERROR_STATUSES ExecNode(Node* node, PUSH_POP push) {
@@ -147,10 +160,12 @@ ERROR_STATUSES ExecOp(Node* node) {
         case OP_DIV:  ExecAriphm(node, "DIV"); break;
         case OP_ASS:  ExecAssign(node) ;       break;
         case OP_SEP: break;
-        // case OP_IF:   ExecIf(node);            break;
+        case OP_IF:   ExecIf(node);            break;
         case OP_OP:   ExecDefault(node);       break;
         case OP_BLK:  ExecDefault(node);       break;
-        // case OP_WHILE: ExecWhile(node);        break;
+        case OP_WHILE: ExecWhile(node);        break;
+        case OP_IN:   ExecIn(node);            break;
+        case OP_OUT:  ExecOut(node);           break;
 
         default: {
             return UNKNOWN_OP_TYPE;
@@ -220,6 +235,61 @@ ERROR_STATUSES ExecAssign(Node* node) {
     return OK;
 }
 
+ERROR_STATUSES ExecIf(Node* node) {
+    CHECK_PTR(node);
+
+    LOG("ExecIf started in %p\n", node);
+    LogNode(node);
+
+    OUT("; start IF COND\n");
+
+    if (node->left) {
+        RUN_SAFE(ExecNode(node->left, PUSH));
+    }
+
+    OUT("PUSH 0\n");
+
+    int curLabel = NEXT_LABEL++;
+    OUT("JE :%i  ; start IF BODY\n", curLabel);
+
+    if (node->right) {
+        RUN_SAFE(ExecNode(node->right, PUSH));
+    }
+
+    OUT(":%i  ; end IF BODY\n", curLabel);
+
+    return OK;
+}
+
+ERROR_STATUSES ExecWhile(Node* node) {
+    CHECK_PTR(node);
+
+    LOG("ExecWhile started in %p\n", node);
+    LogNode(node);
+
+    int condLabel = NEXT_LABEL++;
+
+    OUT(":%i  ; start WHILE COND\n", condLabel);
+
+    if (node->left) {
+        RUN_SAFE(ExecNode(node->left, PUSH));
+    }
+
+    OUT("PUSH 0\n");
+
+    int bodyLabel = NEXT_LABEL++;
+    OUT("JE :%i  ; start WHILE BODY\n", bodyLabel);
+
+    if (node->right) {
+        RUN_SAFE(ExecNode(node->right, PUSH));
+    }
+
+    OUT("JMP :%i  ; WHILE back to cond\n", condLabel);
+    OUT(":%i  ; end WHILE BODY\n", bodyLabel);
+
+    return OK;
+}
+
 ERROR_STATUSES ExecDefault(Node* node) {
     CHECK_PTR(node);
 
@@ -235,6 +305,37 @@ ERROR_STATUSES ExecDefault(Node* node) {
 
     return OK;
 }
+
+ERROR_STATUSES ExecIn(Node* node) {
+    CHECK_PTR(node);
+
+    LOG("ExecIn started in %p\n", node);
+    LogNode(node);
+
+    OUT("IN\n");
+    if (node->left) {
+        RUN_SAFE(ExecNode(node->left, POP));
+    }
+
+    return OK;
+}
+
+ERROR_STATUSES ExecOut(Node* node) {
+    CHECK_PTR(node);
+
+    LOG("ExecOut started in %p\n", node);
+    LogNode(node);
+
+    if (node->left) {
+        RUN_SAFE(ExecNode(node->left, PUSH));
+    }
+
+    OUT("OUT\n");
+
+    return OK;
+}
+
+
 
 
 // RAX - return value reg

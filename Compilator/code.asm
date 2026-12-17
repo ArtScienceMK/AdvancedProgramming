@@ -1,0 +1,15 @@
+IN
+POP RCX
+:1  ; start WHILE COND
+PUSH RCX
+PUSH 0
+JE :2  ; start WHILE BODY
+PUSH RCX
+PUSH 1
+SUB
+POP RCX
+PUSH RCX
+OUT
+JMP :1  ; WHILE back to cond
+:2  ; end WHILE BODY
+HALT

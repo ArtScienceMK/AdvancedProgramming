@@ -49,7 +49,7 @@ const double Eps = 1e-3;
 #include "MyAssert.h"
 #include "MyError.h"
 #include "MyStack.h"
-#include "MyString.h"
+#include "Reader.h"
 #include "MyVirtualMachine.h"
 
 #include <stdio.h>
@@ -60,13 +60,6 @@ const double Eps = 1e-3;
 struct Arguments {
     bool needHelp;
     char* inputFilename, *outputFilename;
-};
-
-struct Text {
-    size_t bufferSize, maxLines;
-
-    char* buffer;
-    String* index;
 };
 
 struct Comand {
@@ -93,8 +86,11 @@ struct VirtualMachine {
     int* memory;
 };
 
-const char* DefaultInputFilename = "ExecutableFile.txt";
-const char* DefaultOutputFilename = "VirtualMachineOut.txt";
+
+const char* DefaultInputFilename = "code.exe";
+const char* DefaultOutputFilename = "vm.out";
+
+FILE* ptrOut = NULL;
 
 Arguments InitArguments(void);
 ERROR_STATUSES GetArguments(int argc, char** argv, Arguments* ptrArguments);
@@ -151,6 +147,8 @@ int main(int argc, char** argv) {
         
         return 0;
     }
+
+    ptrOut = fopen(myArgv.outputFilename, "w+");
 
     int* bufferExec       = NULL;
     size_t bufferExecSize = 0;
@@ -905,7 +903,7 @@ ERROR_STATUSES Execute(VirtualMachine vm) {
                 StackElement_t popValue = 0;
                 StackPop(&vm.stack, &popValue);
 
-                fprintf(stderr, "(out): %i\n", popValue);
+                fprintf(ptrOut, "(out): %i\n", popValue);
             
                 break;
             }

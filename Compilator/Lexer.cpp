@@ -17,16 +17,18 @@
 #define RES_CMP(s, i) (strncmp(s, ReservedNames[i].line, ReservedNames[i].size) == 0)
 
 const String ReservedNames[] = {
-    {.line = "дружба", .size = strlen("дружба")},
-    {.line = "рознь", .size =  strlen("рознь")},
-    {.line = "мороз", .size =  strlen("мороз")},
-    {.line = "копьё", .size =  strlen("копьё")},
-    {.line = "ров"  , .size =  strlen("ров")},
-    {.line = ";"    , .size =  strlen(";")},
-    {.line = "ежели", .size =  strlen("ежели")},
-    {.line = "пока",  .size =  strlen("пока")},
-    {.line = "труд",  .size =  strlen("труд")},
-    {.line = "зов",   .size =  strlen("зов")},
+    {.line = "дружба",  .size =  strlen("дружба")},
+    {.line = "рознь",   .size =  strlen("рознь")},
+    {.line = "мороз",   .size =  strlen("мороз")},
+    {.line = "копьё",   .size =  strlen("копьё")},
+    {.line = "ров"  ,   .size =  strlen("ров")},
+    {.line = ";"    ,   .size =  strlen(";")},
+    {.line = "ежели",   .size =  strlen("ежели")},
+    {.line = "пока",    .size =  strlen("пока")},
+    {.line = "труд",    .size =  strlen("труд")},
+    {.line = "зов",     .size =  strlen("зов")},
+    {.line = "внимать", .size =  strlen("внимать")},
+    {.line = "молвить", .size =  strlen("молвить")},
 };
 
 
@@ -47,45 +49,67 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         pos = (ch - ptrText->buffer) - curBegin;
 
         if (isspace(*ch)) {
+            ERRLOG("found space!\n");
             SkipSpaces(&ch);
         } 
         else if (IsBrace(*ch)) {
+            ERRLOG("found brace!\n");
             HandleBrace(&ch, ptrTokens, row, pos, ptrText->index);
         }
         else if (isdigit(*ch)) {
+            ERRLOG("found num!\n");
             HandleN(&ch, ptrTokens, row, pos, ptrText->index);
         } 
         else if (RES_CMP(ch, 0)) {
+            ERRLOG("found +!\n");
             SWITCH_OP(0, OP_ADD);
         }
         else if (RES_CMP(ch, 1)) {
+            ERRLOG("found -!\n");
             SWITCH_OP(1, OP_SUB);
         }
         else if (RES_CMP(ch, 2)) {
+            ERRLOG("found *!\n");
             SWITCH_OP(2, OP_MUL);
         }
         else if (RES_CMP(ch, 3)) {
+            ERRLOG("found /!\n");
             SWITCH_OP(3, OP_DIV);
         }
         else if (RES_CMP(ch, 4)) {
+            ERRLOG("found =!\n");
             SWITCH_OP(4, OP_ASS);
         }
         else if (RES_CMP(ch, 5)) {
+            ERRLOG("found ;!\n");
             SWITCH_OP(5, OP_SEP);
         }
         else if (RES_CMP(ch, 6)) {
+            ERRLOG("found if!\n");
             SWITCH_OP(6, OP_IF);
         }
         else if (RES_CMP(ch, 7)) {
+            ERRLOG("found while!\n");
             SWITCH_OP(7, OP_WHILE);
         }
         else if (RES_CMP(ch, 8)) {
+            ERRLOG("found func def!\n"); 
             SWITCH_OP(8, OP_F_DEF);
         }
         else if (RES_CMP(ch, 9)) {
+            ERRLOG("found func call!\n");
             SWITCH_OP(9, OP_F_CALL);
         }
+        else if (RES_CMP(ch, 10)) {
+            ERRLOG("found input!\n");
+            SWITCH_OP(10, OP_IN);
+        }
+        else if (RES_CMP(ch, 11)) {
+            ERRLOG("found output!\n");
+            SWITCH_OP(11, OP_OUT);
+        }
         else if (IsVar(ch)) {
+            ERRLOG("found var!\n");
             HandleVar(&ch, ptrTokens, row, pos, ptrText->index);
         }
         else {

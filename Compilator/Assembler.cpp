@@ -64,8 +64,8 @@ struct AssembleContext{
 };
 
 
-const char* DefaultInputFilename = "SourceFile.txt";
-const char* DefaultOutputFilename = "ExecFile.txt";
+const char* DefaultInputFilename = "code.asm";
+const char* DefaultOutputFilename = "code.exe";
 
 const int MaxLabelsSize = 50;
 
