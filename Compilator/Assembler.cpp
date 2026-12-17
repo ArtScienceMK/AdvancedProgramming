@@ -63,6 +63,9 @@ struct AssembleContext{
     size_t execBufferSize;
 };
 
+const char* StartFilename = "start.txt";
+ 
+FILE* ptrStart = NULL;
 
 const char* DefaultInputFilename = "code.asm";
 const char* DefaultOutputFilename = "code.exe";
@@ -119,6 +122,8 @@ void MyStrcpyWithSep(char* bufferDest, char* lineDest, char* src, int* ptrBuffer
 void DebugCode(int* execBuffer);
 
 int main(int argc, char** argv) {
+    ptrStart = fopen(StartFilename, "w+");
+
     Arguments myArgv = InitArguments();
 
     ERROR_STATUSES GetArgumentsErrorStatus = GetArguments(argc, argv, &myArgv);
@@ -271,6 +276,10 @@ ERROR_STATUSES ResolveLabels(Text* ptrTextSource, int* labels) {
             ASSERT(labelInd < MaxLabelsSize, GetErrorString(OUT_OF_RANGE), OUT_OF_RANGE);
             ASSERT(labels[labelInd] == -1, GetErrorString(LABEL_REDEFINITION), LABEL_REDEFINITION);
 
+            if (labelInd == 1) {
+                fprintf(ptrStart, "%i\n", curInd);
+                fflush(ptrStart);
+            }
             labels[labelInd] = curInd;
         } else {
             curInd++;

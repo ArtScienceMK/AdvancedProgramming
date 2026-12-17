@@ -29,6 +29,7 @@ const String ReservedNames[] = {
     {.line = "зов",     .size =  strlen("зов")},
     {.line = "внимать", .size =  strlen("внимать")},
     {.line = "молвить", .size =  strlen("молвить")},
+    {.line = "возврат", .size =  strlen("возврат")},
 };
 
 
@@ -107,6 +108,10 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         else if (RES_CMP(ch, 11)) {
             ERRLOG("found output!\n");
             SWITCH_OP(11, OP_OUT);
+        }
+        else if (RES_CMP(ch, 12)) {
+            ERRLOG("found return!\n");
+            SWITCH_OP(12, OP_RET);
         }
         else if (IsVar(ch)) {
             ERRLOG("found var!\n");

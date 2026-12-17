@@ -47,6 +47,7 @@ enum OP_TYPES {
     OP_F_CALL     = 'z',
     OP_IN         = 'h',
     OP_OUT        = 'O',
+    OP_RET        = 'R',
 };
 
 enum EXTENSIONS {

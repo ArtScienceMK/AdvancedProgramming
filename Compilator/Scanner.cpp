@@ -52,6 +52,8 @@ ERROR_STATUSES GetFCall( Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetIn   ( Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetOut  ( Token** ptrToken, Node** ptrNode, String* index);
 
+ERROR_STATUSES GetRet(   Token** ptrToken, Node** ptrNode, String* index);
+
 ERROR_STATUSES RunSyntaxAnalysis(ArrToken tokens, Tree* ptrTree, String* index);
 
 int main() {
@@ -517,7 +519,8 @@ ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
     if (*ptrToken && (**ptrToken).node && ((**ptrToken).node->opType == OP_IF || 
        (**ptrToken).node->opType == OP_WHILE || (**ptrToken).node->opType == OP_F_DEF || 
        (**ptrToken).node->opType == OP_F_CALL || (**ptrToken).node->opType == OP_IN || 
-       (**ptrToken).node->opType == OP_OUT    || (**ptrToken).node->nodeType == VAR)) {
+       (**ptrToken).node->opType == OP_OUT    || (**ptrToken).node->opType == OP_RET ||
+       (**ptrToken).node->nodeType == VAR)) {
          
         if ((**ptrToken).node->opType == OP_IF) {
             fprintf(stderr, "GetOp: found IF!\n");
@@ -542,6 +545,10 @@ ERROR_STATUSES GetOp(Token** ptrToken, Node** ptrNode, String* index) {
         else if ((**ptrToken).node->opType == OP_OUT) {
             fprintf(stderr, "GetOp: found OP_OUT!\n");
             RUN_SAFE(GetOut(ptrToken, ptrNode, index));
+        }
+        else if ((**ptrToken).node->opType == OP_RET) {
+            fprintf(stderr, "GetOp: found OP_RET!\n");
+            RUN_SAFE(GetRet(ptrToken, ptrNode, index));
         }
         else if ((**ptrToken).node->nodeType == VAR) {
             fprintf(stderr, "GetOp: found := !\n");
@@ -603,7 +610,8 @@ ERROR_STATUSES GetBlk(Token** ptrToken, Node** ptrNode, String* index) {
     while (*ptrToken && (**ptrToken).node && ((**ptrToken).node->opType == OP_IF || 
            (**ptrToken).node->opType == OP_WHILE || (**ptrToken).node->opType == OP_F_DEF ||
            (**ptrToken).node->opType == OP_F_CALL || (**ptrToken).node->opType == OP_IN ||
-           (**ptrToken).node->opType == OP_OUT || (**ptrToken).node->nodeType == VAR)) {
+           (**ptrToken).node->opType == OP_OUT || (**ptrToken).node->opType == OP_RET || 
+           (**ptrToken).node->nodeType == VAR)) {
 
         Node* leftSon = *ptrNode; 
         
@@ -951,6 +959,55 @@ ERROR_STATUSES GetOut(Token** ptrToken, Node** ptrNode, String* index) {
     }
 
     fprintf(ptrLog, "Ended GetOut token: %p\n", *ptrToken);
+    fflush(ptrLog);
+        
+    return OK;
+}
+
+ERROR_STATUSES GetRet(Token** ptrToken, Node** ptrNode, String* index) {
+    CHECK_MEM(ptrToken);
+    CHECK_MEM(*ptrToken);
+    CHECK_MEM(ptrNode);
+    CHECK_MEM(index);
+
+    
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started GetRet token: %p\n", *ptrToken);    
+
+    if (*ptrToken && (**ptrToken).node && (**ptrToken).node->opType == OP_RET) {
+        CHECK_TYPE(OP, OP_RET);
+        *ptrToken += 1;
+
+        CHECK_TYPE(OP, OP_OP_C_BRACE);
+        *ptrToken += 1;
+
+        RUN_SAFE(GetE(ptrToken, ptrNode, index));
+
+        Node* leftSon = *ptrNode;
+
+        *ptrNode = (*ptrNode)->parent;
+
+        RUN_SAFE(NodeCreate(&*ptrNode, OP, OP_RET, 0, NULL, NULL, NULL, NULL));
+
+        (**ptrNode).left = leftSon; 
+        
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+        debugNode = *ptrNode;
+        LogNode(debugNode);
+
+        CHECK_TYPE(OP, OP_CL_C_BRACE);
+        *ptrToken += 1;
+
+        CHECK_TYPE(OP, OP_SEP);
+        *ptrToken += 1;
+
+        fprintf(stderr, "GetRet after all RET, *ptrToken:%p\n", *ptrToken);
+
+        fprintf(stderr, "GetRet after all RET, *node:%p\n", debugNode);
+    }
+
+    fprintf(ptrLog, "Ended GetRet token: %p\n", *ptrToken);
     fflush(ptrLog);
         
     return OK;

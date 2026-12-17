@@ -218,6 +218,9 @@ const char* GetErrorString(ERROR_STATUSES errorStatus) {
         case ARR_CAP_SIZE:
             return "Array capacity is < size!\n";
 
+        case UNKNOWN_FUNC_NAME:
+            return "Have an unknown function name!\n";
+
         default:
             return "Unknown error status!\n";
     }

@@ -86,6 +86,9 @@ struct VirtualMachine {
     int* memory;
 };
 
+const char* StartFilename = "start.txt";
+FILE* ptrStart = NULL;
+
 
 const char* DefaultInputFilename = "code.exe";
 const char* DefaultOutputFilename = "vm.out";
@@ -134,6 +137,8 @@ ERROR_STATUSES VirtualMachineDump(VirtualMachine vm, SourceLocation sourceLocati
 
 
 int main(int argc, char** argv) {
+    ptrStart = fopen(StartFilename, "r");
+
     Arguments myArgv = InitArguments();
 
     ERROR_STATUSES GetArgumentsErrorStatus = GetArguments(argc, argv, &myArgv);
@@ -806,8 +811,10 @@ ERROR_STATUSES Execute(VirtualMachine vm) {
     
     ON_DEBUG(fprintf(stderr, "(Execute): going in cycle, vm.codeSize: %i\n", vm.codeSize);)
 
+    int GLOBAL_START = 0;
+    fscanf(ptrStart, "%i", &GLOBAL_START);
 
-    for (int codeLine = 0; codeLine < vm.codeSize; codeLine++) {
+    for (int codeLine = GLOBAL_START; codeLine < vm.codeSize; codeLine++) {
         OPCODES opcode                = ptrCode[codeLine].opcode;
 
         ARG_TYPES argType             = ptrCode[codeLine].argType;

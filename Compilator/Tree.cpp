@@ -79,7 +79,7 @@ const char* TreeFilename     = "dataSave.trq";
 const char* TreeSaveFilename = "dataSave.trq";
 
 const int TreeFileSize       = 20000;
-const int MaxTreeLineSize    = 200;
+const int MaxTreeLineSize    = 2000;
 
 const int MaxObjectLineSize      = 30;
 
@@ -843,6 +843,13 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
                 curNode->opType   = OP_OUT;
                 break;
             }
+            case ('R'): {
+                fprintf(stderr, "Found return!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_RET;
+                break;
+            }
             default: {
                 if (isalpha(info) || isdigit(info) || IsVar(curLine)) {
                     break;
@@ -1077,13 +1084,15 @@ ERROR_STATUSES PrintOpType(OP_TYPES opType, char* buffer, size_t* ptrBufferSize)
         case (OP_WHILE):          ADD_BUFF("w");
 
         case (OP_F_DEF):          ADD_BUFF("d");
-        case (OP_PARAM):          ADD_BUFF("p");
+        case (OP_PARAM):          ADD_BUFF("p");    
 
         case (OP_FUNC):           ADD_BUFF("f");
         case (OP_F_CALL):         ADD_BUFF("z");
 
         case (OP_IN):             ADD_BUFF("h");
         case (OP_OUT):            ADD_BUFF("O");
+
+        case (OP_RET):            ADD_BUFF("R");
 
         default:
             return UNKNOWN_OP_TYPE;
