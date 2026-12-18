@@ -17,6 +17,7 @@ enum OP_TYPES {
     OP_MUL        = '*',
     OP_DIV        = '/',
     OP_POW        = '^',
+    OP_SQRT       = 'k',
     OP_LOG        = 'L',
     OP_SIN        = 'S',
     OP_COS        = 'C',

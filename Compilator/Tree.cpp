@@ -718,6 +718,13 @@ ERROR_STATUSES LoadTree(Tree* ptrTree) {
                 curNode->opType   = OP_POW;
                 break;
             }
+            case ('k'): {
+                fprintf(stderr, "Found sqrt!\n");
+
+                curNode->nodeType = OP;
+                curNode->opType   = OP_SQRT;
+                break;
+            }
             case ('('): {
                 fprintf(stderr, "Found (!\n");
 
@@ -1046,6 +1053,7 @@ ERROR_STATUSES PrintOpType(OP_TYPES opType, char* buffer, size_t* ptrBufferSize)
         case (OP_DIV):    ADD_BUFF("/");
 
         case (OP_POW):    ADD_BUFF("^");
+        case (OP_SQRT):   ADD_BUFF("k");
         case (OP_LOG):    ADD_BUFF("log");
 
         case (OP_SIN):    ADD_BUFF("sin");

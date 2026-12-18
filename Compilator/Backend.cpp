@@ -53,6 +53,8 @@ ERROR_STATUSES VarTabRealloc(VarTable* varTab);
 ERROR_STATUSES VarTabFind(VarTable* varTab, char* varName, size_t* ptrPos);
 
 ERROR_STATUSES ExecAriphm(Node* node, const char* s);
+ERROR_STATUSES ExecSqrt  (Node* node);
+
 ERROR_STATUSES ExecAssign(Node* node);
  
 ERROR_STATUSES ExecIf     (Node* node);
@@ -187,7 +189,8 @@ ERROR_STATUSES ExecOp(Node* node) {
         case OP_DIV:    ExecAriphm(node, "DIV"); break;
 
         case OP_POW:    ExecAriphm(node, "POW"); break;
-        
+        case OP_SQRT:   ExecSqrt(node);          break;
+
         case OP_ASS:    ExecAssign(node) ;       break;
         case OP_SEP:                             break;
         
@@ -292,6 +295,25 @@ ERROR_STATUSES ExecAriphm(Node* node, const char* s) {
     }
 
     OUT("%s\n", s);
+
+    return OK;
+}
+
+ERROR_STATUSES ExecSqrt(Node* node) {
+    CHECK_PTR(node);
+
+    LOG("ExecSqrt started in %p\n", node);
+    LogNode(node);
+
+    if (node->left) {
+        RUN_SAFE(ExecNode(node->left, PUSH));
+    }
+    
+    OUT("SQRT\n");
+    
+    if (node->left) {
+        RUN_SAFE(ExecNode(node->left, POP));
+    }
 
     return OK;
 }

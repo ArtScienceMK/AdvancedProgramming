@@ -39,6 +39,7 @@ const Name ReservedNames[] = {
     RES_NAME("внимать", OP_IN)
     RES_NAME("молвить", OP_OUT)
     RES_NAME("возврат", OP_RET)
+    RES_NAME("корешок", OP_SQRT)
 };
 
 

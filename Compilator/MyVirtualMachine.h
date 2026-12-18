@@ -6,7 +6,7 @@ const int MaxCodeSize        = 1200;
 const int MaxExecBufferSize  = 10000;
 const int MaxRegisterNameLen = 3;
 
-const int RegistersSize      = 8;
+const int RegistersSize      = 16;
 const int MemorySize         = 100; 
 const int StackCapacity      = 1000;
 const int CallStackCapacity  = 100;
@@ -55,8 +55,15 @@ enum REGISTERS_NAMES {
     REX       = 4,
     RFX       = 5,
     RGX       = 6,
-    RJX       = 7,
-    NO_NAME   = 8
+    RHX       = 7,
+    RIX       = 8,
+    RJX       = 9,
+    RKX       = 10,
+    RLX       = 11,
+    RMX       = 12,
+    RNX       = 13,
+    ROX       = 14,
+    NO_NAME   = 15
 };
 
 ERROR_STATUSES IsValidRegisterName(REGISTERS_NAMES registerName, bool* isValid);
