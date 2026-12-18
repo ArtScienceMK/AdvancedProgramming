@@ -12,7 +12,7 @@
 #include "Lib.h"
 #include "Lexer.h"
 
-#define CHECK_TYPE(nType, oType) if (!((*ptrToken && (**ptrToken).node &&  (**ptrToken).node->nodeType == nType)\ 
+#define CHECK_TYPE(nType, oType) if (!((*ptrToken && (**ptrToken).node &&  (**ptrToken).node->nodeType == nType)\
                         && (**ptrToken).node->opType == oType)) {\
                 return SyntaxError((**ptrToken).row, (**ptrToken).pos, index);}
 
@@ -53,6 +53,7 @@ ERROR_STATUSES GetIn   ( Token** ptrToken, Node** ptrNode, String* index);
 ERROR_STATUSES GetOut  ( Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES GetRet(   Token** ptrToken, Node** ptrNode, String* index);
+ERROR_STATUSES GetPow(   Token** ptrToken, Node** ptrNode, String* index);
 
 ERROR_STATUSES RunSyntaxAnalysis(ArrToken tokens, Tree* ptrTree, String* index);
 
@@ -183,7 +184,7 @@ ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index) {
 
     fprintf(ptrLog, "Started GetT, ptrToken: %p\n", ptrToken);
 
-    RUN_SAFE(GetP(ptrToken, ptrNode, index)); 
+    RUN_SAFE(GetPow(ptrToken, ptrNode, index)); 
 
     debugNode = (**ptrToken).node;
 
@@ -219,11 +220,11 @@ ERROR_STATUSES GetT(Token** ptrToken, Node** ptrNode, String* index) {
 
         LogNode(debugNode);
 
-        RUN_SAFE(GetP(ptrToken, &(**ptrNode).right, index));
+        RUN_SAFE(GetPow(ptrToken, &(**ptrNode).right, index));
         
         // debugNode = *((**ptrToken).node);
 
-        fprintf(stderr, "Just after P: %p\n", *ptrToken);
+        fprintf(stderr, "Just after Pow: %p\n", *ptrToken);
         // LogNode(debugNode);
 
         fflush(ptrLog);
@@ -279,9 +280,12 @@ ERROR_STATUSES GetP(Token** ptrToken, Node** ptrNode, String* index) {
     }
     else if (curNode.nodeType == CONST && curNode.opType == EMPTY_OP) {
             RUN_SAFE(GetN(ptrToken, ptrNode, index));
-        }
+    }
     else if (curNode.nodeType == VAR && curNode.opType == EMPTY_OP) {
         RUN_SAFE(GetVar(ptrToken, ptrNode, index));
+    }
+    else if (curNode.nodeType == OP && curNode.opType == OP_F_CALL) {
+        RUN_SAFE(GetFCall(ptrToken, ptrNode, index));
     } 
     else {
         return SyntaxError(token.row, token.pos, index);
@@ -852,9 +856,6 @@ ERROR_STATUSES GetFCall(Token** ptrToken, Node** ptrNode, String* index) {
         CHECK_TYPE(OP, OP_CL_C_BRACE);
         *ptrToken += 1;
 
-        CHECK_TYPE(OP, OP_SEP);
-        *ptrToken += 1;
-
         fprintf(stderr, "GetFCall after all CALL, *ptrToken:%p\n", *ptrToken);
 
         fprintf(stderr, "GetFCall after all CALL, *node:%p\n", debugNode);
@@ -1010,6 +1011,71 @@ ERROR_STATUSES GetRet(Token** ptrToken, Node** ptrNode, String* index) {
     fprintf(ptrLog, "Ended GetRet token: %p\n", *ptrToken);
     fflush(ptrLog);
         
+    return OK;
+}
+
+ERROR_STATUSES GetPow(Token** ptrToken, Node** ptrNode, String* index) {    
+    Node* debugNode = (**ptrToken).node;
+
+    fprintf(ptrLog, "Started GetPow, ptrToken: %p\n", ptrToken);
+    LogNode(debugNode);
+
+    fflush(ptrLog);
+
+    RUN_SAFE(GetP(ptrToken, ptrNode, index));
+
+    debugNode = (**ptrToken).node;
+
+    fprintf(stderr, "GetE after calling first GetP, *ptrToken:%p\n", *ptrToken);
+
+    fprintf(stderr, "GetE after calling first GetP, *node:%p\n", debugNode);
+
+    LogNode(debugNode);
+    // exit(0);
+
+    while (*ptrToken && (**ptrToken).node && (**ptrToken).node->opType == OP_POW) {
+
+        fprintf(stderr, "1 part ^ FOUND\n");
+        
+        Node* leftSon = *ptrNode; 
+        
+        *ptrNode = (*ptrNode)->parent;
+
+        *ptrNode = (**ptrToken).node;
+
+        fprintf(ptrLog, "ptrNode: %p\n", *ptrNode);
+
+        debugNode = *ptrNode;
+
+        fprintf(ptrLog, "^ FOUND\n");
+        LogNode(debugNode);
+
+        (**ptrNode).left = leftSon;
+
+        *ptrToken = *ptrToken + 1;
+
+        RUN_SAFE(GetP(ptrToken, &(**ptrNode).right, index)); 
+
+        fprintf(stderr, "(GetPow): AFTER GetE\n");
+        fprintf(stderr, "(GetPow): Just after GetP: ptrToken: %p\n", ptrToken);
+        fprintf(stderr, "(GetPow): Just after GetP: *ptrToken: %p\n", *ptrToken);
+        
+        debugNode = (**ptrToken).node;
+        
+        fprintf(stderr, "Just after GetE: **ptrToken.node: %p\n", debugNode);
+
+        
+        LogNode(debugNode);
+
+        fprintf(stderr, "END OF DEBUG OUTPUT\n");
+        // exit(0);
+        
+        fflush(ptrLog);
+    }
+    
+    fprintf(stderr, "Ended GetPow: ptrToken: %p\n", ptrToken);
+    fflush(ptrLog);
+
     return OK;
 }
 

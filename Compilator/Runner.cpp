@@ -1,14 +1,6 @@
 #include <stdlib.h>
 
 int main() {
-    system("g++ Scanner.cpp Lexer.cpp  MyError.cpp Reader.cpp Tree.cpp Lib.cpp -DDEBUG -DSTACK_DEBUG -o front $(pkg-config --cflags --libs glib-2.0)");
-
-    system("g++ Backend.cpp MyError.cpp Tree.cpp Reader.cpp Lib.cpp -DDEBUG -DSTACK_DEBUG -o back");
-
-    system("g++ Assembler.cpp MyError.cpp -DSTACK_DEBUG -o asm");
-
-    system("g++ VirtualMachine.cpp MyError.cpp -DSTACK_DEBUG -o vm");
-
     system("./front");
     system("./back");
 

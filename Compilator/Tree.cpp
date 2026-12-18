@@ -72,14 +72,14 @@ const char* VizDumpFilename  =  "Dump";
 const char* VizDumpExtension = ".png";
 
 const char* DotFilename      = "dot.txt";
-const int   DotFileSize      = 20000;
-const int MaxDotLineSize     = 300;
+const int   DotFileSize      = 50000;
+const int MaxDotLineSize     = 3000;
 
 const char* TreeFilename     = "dataSave.trq";
 const char* TreeSaveFilename = "dataSave.trq";
 
-const int TreeFileSize       = 20000;
-const int MaxTreeLineSize    = 2000;
+const int TreeFileSize       = 30000;
+const int MaxTreeLineSize    = 30000;
 
 const int MaxObjectLineSize      = 30;
 

@@ -12,24 +12,33 @@
 #include "Lib.h"
 #include "Lexer.h"
 
+#define RES_NAME(s, opType) {.line = s,  .size =  strlen(s), .op = opType},
 #define SWITCH_OP(ind, type) HandleOp(&ch, ptrTokens, row, pos, ptrText->index, ind, type);
 #define RET_SYN_ERROR return SyntaxError(row, pos, index);
 #define RES_CMP(s, i) (strncmp(s, ReservedNames[i].line, ReservedNames[i].size) == 0)
 
-const String ReservedNames[] = {
-    {.line = "дружба",  .size =  strlen("дружба")},
-    {.line = "рознь",   .size =  strlen("рознь")},
-    {.line = "мороз",   .size =  strlen("мороз")},
-    {.line = "копьё",   .size =  strlen("копьё")},
-    {.line = "ров"  ,   .size =  strlen("ров")},
-    {.line = ";"    ,   .size =  strlen(";")},
-    {.line = "ежели",   .size =  strlen("ежели")},
-    {.line = "пока",    .size =  strlen("пока")},
-    {.line = "труд",    .size =  strlen("труд")},
-    {.line = "зов",     .size =  strlen("зов")},
-    {.line = "внимать", .size =  strlen("внимать")},
-    {.line = "молвить", .size =  strlen("молвить")},
-    {.line = "возврат", .size =  strlen("возврат")},
+struct Name {
+    const char* line;
+    size_t size;
+    OP_TYPES op;
+};
+
+
+const Name ReservedNames[] = {
+    RES_NAME("дружба",  OP_ADD)
+    RES_NAME("рознь",   OP_SUB)
+    RES_NAME("мороз",   OP_MUL)
+    RES_NAME("копьё",   OP_DIV)
+    RES_NAME("пика",    OP_POW)
+    RES_NAME("ров",     OP_ASS)
+    RES_NAME("однако",  OP_SEP)
+    RES_NAME("ежели",   OP_IF)
+    RES_NAME("пока",    OP_WHILE)
+    RES_NAME("труд",    OP_F_DEF)
+    RES_NAME("зов",     OP_F_CALL)
+    RES_NAME("внимать", OP_IN)
+    RES_NAME("молвить", OP_OUT)
+    RES_NAME("возврат", OP_RET)
 };
 
 
@@ -49,6 +58,13 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         }   
         pos = (ch - ptrText->buffer) - curBegin;
 
+        for (int i = 0; i < sizeof(ReservedNames) / sizeof(ReservedNames[0]); i++) {
+            if (RES_CMP(ch, i)) {
+                ERRLOG("found <%s>!\n", ReservedNames[i].line);
+                SWITCH_OP(i, ReservedNames[i].op);
+            }
+        }
+
         if (isspace(*ch)) {
             ERRLOG("found space!\n");
             SkipSpaces(&ch);
@@ -60,59 +76,7 @@ ERROR_STATUSES RunLexer(Text* ptrText, ArrToken* ptrTokens) {
         else if (isdigit(*ch)) {
             ERRLOG("found num!\n");
             HandleN(&ch, ptrTokens, row, pos, ptrText->index);
-        } 
-        else if (RES_CMP(ch, 0)) {
-            ERRLOG("found +!\n");
-            SWITCH_OP(0, OP_ADD);
-        }
-        else if (RES_CMP(ch, 1)) {
-            ERRLOG("found -!\n");
-            SWITCH_OP(1, OP_SUB);
-        }
-        else if (RES_CMP(ch, 2)) {
-            ERRLOG("found *!\n");
-            SWITCH_OP(2, OP_MUL);
-        }
-        else if (RES_CMP(ch, 3)) {
-            ERRLOG("found /!\n");
-            SWITCH_OP(3, OP_DIV);
-        }
-        else if (RES_CMP(ch, 4)) {
-            ERRLOG("found =!\n");
-            SWITCH_OP(4, OP_ASS);
-        }
-        else if (RES_CMP(ch, 5)) {
-            ERRLOG("found ;!\n");
-            SWITCH_OP(5, OP_SEP);
-        }
-        else if (RES_CMP(ch, 6)) {
-            ERRLOG("found if!\n");
-            SWITCH_OP(6, OP_IF);
-        }
-        else if (RES_CMP(ch, 7)) {
-            ERRLOG("found while!\n");
-            SWITCH_OP(7, OP_WHILE);
-        }
-        else if (RES_CMP(ch, 8)) {
-            ERRLOG("found func def!\n"); 
-            SWITCH_OP(8, OP_F_DEF);
-        }
-        else if (RES_CMP(ch, 9)) {
-            ERRLOG("found func call!\n");
-            SWITCH_OP(9, OP_F_CALL);
-        }
-        else if (RES_CMP(ch, 10)) {
-            ERRLOG("found input!\n");
-            SWITCH_OP(10, OP_IN);
-        }
-        else if (RES_CMP(ch, 11)) {
-            ERRLOG("found output!\n");
-            SWITCH_OP(11, OP_OUT);
-        }
-        else if (RES_CMP(ch, 12)) {
-            ERRLOG("found return!\n");
-            SWITCH_OP(12, OP_RET);
-        }
+        }         
         else if (IsVar(ch)) {
             ERRLOG("found var!\n");
             HandleVar(&ch, ptrTokens, row, pos, ptrText->index);

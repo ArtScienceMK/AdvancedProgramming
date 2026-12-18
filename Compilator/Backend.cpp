@@ -25,7 +25,7 @@ struct VarTable {
 
 int NEXT_LABEL = 2;
 
-const int MaxVarCnt  = 6;
+const int MaxVarCnt  = 3;
 const int MaxFuncCnt = 6;
 
 
@@ -40,7 +40,7 @@ FILE* ptrOut = NULL;
 
 const char* MainName = "главный";
 
-const char* VarRegNames[] = {"RCX", "RDX", "REX", "RFX", "RGX", "RHX"};
+const char* VarRegNames[] = {"RCX", "RDX", "REX", "RFX", "RGX", "RHX", "RIX", "RJX", "RKX", "RLX", "RMX", "RNX"};
 
 ERROR_STATUSES RunProgram(Tree* ptrTree);
 ERROR_STATUSES ExecNode    (Node* node, PUSH_POP push   );
@@ -91,9 +91,9 @@ int main() {
 
     RUN_SAFE(LoadTree(&synTree));
 
-    RUN_SAFE(RunProgram(&synTree));
-    exit(0);
     RUN_SAFE(TreeVizDump(&synTree));
+    RUN_SAFE(RunProgram(&synTree));
+    // exit(0);
     RUN_SAFE(TreeDestroy(&synTree));
 
     return 0;
@@ -146,24 +146,30 @@ ERROR_STATUSES ExecNode(Node* node, PUSH_POP push) {
 ERROR_STATUSES ExecVar(Node* node, PUSH_POP push) {
     CHECK_PTR(node);
 
+    ERRLOG("ExecVar: started %p\n", node);
+    LogNode(node);
+
     char* varName = node->varName;
 
-    int ind = VarTab.size;
+    ERRLOG("ExecVar: varName: <%s>\n", varName);
 
-    for (size_t i = 0; i < VarTab.size; i++) {
-        if (strcmp(varName, VarTab.arr[i].varName) == 0) {
-            ind = i;
-            break;
-        }
-    }
+    size_t pos = -1;
 
-    if (ind == VarTab.size) {
+    RUN_SAFE(VarTabFind(&VarTab, varName, &pos));
+
+    ERRLOG("ExecVar: found pos complete\n");
+
+    if (pos == -1) {
+        pos = VarTab.size;
+
         VarTabInsert(&VarTab, varName);
     }
 
+    ERRLOG("ExecVar: finishing pos: %i\n", pos);
+
     switch (push) {
-        case PUSH: OUT("PUSH %s\n", VarRegNames[ind]); break;
-        case POP:  OUT("POP %s\n",  VarRegNames[ind]); break; 
+        case PUSH: OUT("PUSH %s\n", VarRegNames[pos]); break;
+        case POP:  OUT("POP %s\n",  VarRegNames[pos]); break; 
     }
 
     return OK;
@@ -173,15 +179,17 @@ ERROR_STATUSES ExecOp(Node* node) {
     CHECK_PTR(node);
 
     switch (node->opType) {
-        case EMPTY_OP: break;
+        case EMPTY_OP:                           break;
         case OP_ADD:    ExecAriphm(node, "ADD"); break;
         case OP_SUB:    ExecAriphm(node, "SUB"); break;
 
         case OP_MUL:    ExecAriphm(node, "MUL"); break;
         case OP_DIV:    ExecAriphm(node, "DIV"); break;
+
+        case OP_POW:    ExecAriphm(node, "POW"); break;
         
         case OP_ASS:    ExecAssign(node) ;       break;
-        case OP_SEP:                            break;
+        case OP_SEP:                             break;
         
         case OP_IF:     ExecIf(node);            break;
         case OP_OP:     ExecDefault(node);       break;
@@ -215,7 +223,7 @@ ERROR_STATUSES VarTabInsert(VarTable* varTab, char* varName) {
         RUN_SAFE(VarTabRealloc(varTab));
     }
     
-    varTab->arr[varTab->size].varName = varName;
+    varTab->arr[varTab->size].varName = strdup(varName);
     varTab->arr[varTab->size].ind     = varTab->size;
     
     if (strcmp(varName, MainName) == 0) {
@@ -223,6 +231,8 @@ ERROR_STATUSES VarTabInsert(VarTable* varTab, char* varName) {
     } else {
         varTab->arr[varTab->size].label   = NEXT_LABEL++;
     }
+
+    ERRLOG("VarTabInsert: have inserted varName: <%s>", varTab->arr[varTab->size].varName);
 ;
 
     varTab->size++;
@@ -231,7 +241,7 @@ ERROR_STATUSES VarTabInsert(VarTable* varTab, char* varName) {
 }
 
 ERROR_STATUSES VarTabRealloc(VarTable* varTab) {
-    varTab->arr = (VarInfo*) calloc(varTab->capacity * 2, sizeof(varTab->arr[0]));
+    varTab->arr = (VarInfo*) realloc(varTab->arr, varTab->capacity * 2 * sizeof(varTab->arr[0]));
 
     CHECK_MEM(varTab->arr);
 
@@ -240,13 +250,22 @@ ERROR_STATUSES VarTabRealloc(VarTable* varTab) {
 
 ERROR_STATUSES VarTabFind(VarTable* varTab, char* varName, size_t* ptrPos) {
     CHECK_PTR(varTab);
+    CHECK_PTR(varTab->arr);
+
     CHECK_PTR(varName);
 
     CHECK_PTR(ptrPos);
 
     size_t pos = -1;
 
+    ERRLOG("VarTabFind: full table\n");
+
     for (size_t i = 0; i < varTab->size; i++) {
+        ERRLOG("VarTabFind: varTab->arr[%i]: <%s>!\n", i, varTab->arr[i].varName);
+    }
+
+    for (size_t i = 0; i < varTab->size; i++) {
+        ERRLOG("VarTabFind, varTab->arr[%i]: <%s>!\n", i, varTab->arr[i].varName);
         if (strcmp(varName, varTab->arr[i].varName) == 0) {
             pos = i;
             break;
@@ -287,6 +306,7 @@ ERROR_STATUSES ExecAssign(Node* node) {
     if (node->right) {
         RUN_SAFE(ExecNode(node->right, PUSH));
     }
+    ERRLOG("ExecAssign: calling left son\n");
     if (node->left) {
         RUN_SAFE(ExecNode(node->left, POP));
     }
@@ -300,7 +320,7 @@ ERROR_STATUSES ExecIf(Node* node) {
     LOG("ExecIf started in %p\n", node);
     LogNode(node);
 
-    OUT("; start IF COND\n");
+    OUT(";\n; start IF COND\n");
 
     if (node->left) {
         RUN_SAFE(ExecNode(node->left, PUSH));
@@ -315,7 +335,7 @@ ERROR_STATUSES ExecIf(Node* node) {
         RUN_SAFE(ExecNode(node->right, PUSH));
     }
 
-    OUT(":%i  ; end IF BODY\n", curLabel);
+    OUT(":%i  ; end IF BODY\n;\n", curLabel);
 
     return OK;
 }
@@ -328,7 +348,7 @@ ERROR_STATUSES ExecWhile(Node* node) {
 
     int condLabel = NEXT_LABEL++;
 
-    OUT(":%i  ; start WHILE COND\n", condLabel);
+    OUT(";\n:%i  ; start WHILE COND\n", condLabel);
 
     if (node->left) {
         RUN_SAFE(ExecNode(node->left, PUSH));
@@ -344,8 +364,8 @@ ERROR_STATUSES ExecWhile(Node* node) {
     }
 
     OUT("JMP :%i  ; WHILE back to cond\n", condLabel);
-    OUT(":%i  ; end WHILE BODY\n", bodyLabel);
-
+    OUT(":%i  ; end WHILE BODY\n;\n", bodyLabel);
+    
     return OK;
 }
 
@@ -362,14 +382,14 @@ ERROR_STATUSES ExecFDef(Node* node) {
 
     int funcLabel = FuncTab.arr[FuncTab.size - 1].label;
     
-    OUT(":%i  ; start FUNC DEF\n", funcLabel);
-
-
+    OUT(";\n:%i  ; start FUNC DEF\n", funcLabel);
     OUT("  ;  <%s>\n", funcName);
 
     if (node->right) {
         RUN_SAFE(ExecNode(node->right, POP));
     }
+
+    PushLocals();
 
     return OK;
 }
@@ -409,13 +429,13 @@ ERROR_STATUSES ExecDefault(Node* node) {
     return OK;
 }
 
+//Valgrind, Callgrind
+
 ERROR_STATUSES ExecFCall(Node* node) {
     CHECK_PTR(node);
 
-    LOG("ExecFCall started in %p\n", node);
+    ERRLOG("ExecFCall started in %p\n", node);
     LogNode(node);
-
-    PushLocals();
 
     CHECK_PTR(node->left);
     
@@ -429,13 +449,16 @@ ERROR_STATUSES ExecFCall(Node* node) {
 
     size_t funcLabel = FuncTab.arr[pos].label;
 
+    ERRLOG("label: %zu\n", funcLabel);
+
     if (node->right) {
         RUN_SAFE(ExecNode(node->right, PUSH));
     }
 
     OUT("CALL :%zu\n", funcLabel);
-
-    PopLocals();
+    
+    OUT("PUSH RAX\n");
+    ERRLOG("PUSH RAX\n;\n");
 
     return OK;
 }
@@ -480,18 +503,24 @@ ERROR_STATUSES ExecRet(Node* node) {
     }
 
     OUT("POP RAX\n");
-    OUT("RET\n");
-
+    PopLocals();
+    OUT("RET\n;\n");
+    
     return OK;
 }
 
 ERROR_STATUSES PushLocals(void) {
-    OUT("PUSH RCX\n");
+    OUT(";\nPUSH RCX\n");
+    OUT("PUSH RDX\n");
+    OUT("PUSH REX\n;\n");
+
     return OK;
 }
 
 ERROR_STATUSES PopLocals(void) {
-    OUT("POP RCX\n");
+    OUT(";\nPOP REX\n");
+    OUT("POP RDX\n");
+    OUT("POP RCX\n;\n");
     return OK;
 }
 
