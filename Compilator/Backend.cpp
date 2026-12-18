@@ -389,8 +389,6 @@ ERROR_STATUSES ExecFDef(Node* node) {
         RUN_SAFE(ExecNode(node->right, POP));
     }
 
-    PushLocals();
-
     return OK;
 }
 
@@ -450,6 +448,8 @@ ERROR_STATUSES ExecFCall(Node* node) {
     size_t funcLabel = FuncTab.arr[pos].label;
 
     ERRLOG("label: %zu\n", funcLabel);
+     
+    PushLocals();
 
     if (node->right) {
         RUN_SAFE(ExecNode(node->right, PUSH));
