@@ -11,6 +11,9 @@
 const char* InFilename  = "fib.txt";
 const char* OutFilename = "data.trq"; 
 
+const char* HisMainName = "main";
+const char* MyMainName  = "главный";
+
 ERROR_STATUSES ConvNode(Node** myNode, HNode* hNode);
 
 ERROR_STATUSES ConvValue(Node** myNode, HNode* hNode);
@@ -250,6 +253,10 @@ ERROR_STATUSES ConvDecl(Node** myNode, HNode* hNode) {
 
     if (hNode->left) {
         RUN_SAFE(ConvNode(&(curNode->right), hNode->left));
+    } else {
+        RUN_SAFE(NodeCreate(&(curNode->right), CONST, EMPTY_OP, 0, NULL, NULL, NULL, curNode));
+
+        curNode->right->parent = curNode;
     }
 
     if (hNode->next) {
@@ -282,6 +289,10 @@ ERROR_STATUSES ConvFunc(Node** myNode, HNode* hNode) {
 
     char* funcName = hNode->atom.value.var_name;
     CHECK_PTR(funcName);
+
+    if (strcmp(funcName, HisMainName) == 0) {
+        funcName = strdup(MyMainName);
+    }
 
     fprintf(stderr, "funcName: <%s>\n", funcName);
 
