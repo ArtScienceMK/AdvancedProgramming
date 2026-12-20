@@ -2,6 +2,7 @@
 
 int main() {
     system("./front");
+    system("./middle");
     system("./back");
 
     system("./asm");
