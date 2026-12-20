@@ -762,7 +762,7 @@ ERROR_STATUSES LoadProgram(int* bufferExec, Comand* ptrCode, size_t* ptrCodeSize
 
     int bufferExecInd = 0;
 
-    for (int curLineId = 0; curLineId < MaxCodeSize; curLineId++) {
+    for (int curLineId = 0; curLineId < 100; curLineId++) {
         // ON_DEBUG(fprintf(stderr, "(LoadProgram): started line, curLineId = %i\n", curLineId);)
 
         ptrCode[codeInd].opcode        = (OPCODES)bufferExec[bufferExecInd++];
@@ -773,15 +773,17 @@ ERROR_STATUSES LoadProgram(int* bufferExec, Comand* ptrCode, size_t* ptrCodeSize
         ptrCode[codeInd].jumpLineIndex = bufferExec[bufferExecInd++];
         ptrCode[codeInd].memoryIndex   = bufferExec[bufferExecInd++];
 
-        // ON_DEBUG(fprintf(stderr, "(LoadProgram): ended line curLineId = %i, opcode = %i, argType = %i, argValue = %i, registerName = %i, jumpLineIndex = %i, memoryIndex = %i\n", curLineId, ptrCode[codeInd].opcode,
-        //         ptrCode[codeInd].argType, ptrCode[codeInd].argValue, ptrCode[codeInd].registerName,
-        //         ptrCode[codeInd].jumpLineIndex, ptrCode[codeInd].memoryIndex);)
+        ON_DEBUG(fprintf(stderr, "(LoadProgram): ended line curLineId = %i, opcode = %i, argType = %i, argValue = %i, registerName = %i, jumpLineIndex = %i, memoryIndex = %i\n", curLineId, ptrCode[codeInd].opcode,
+                ptrCode[codeInd].argType, ptrCode[codeInd].argValue, ptrCode[codeInd].registerName,
+                ptrCode[codeInd].jumpLineIndex, ptrCode[codeInd].memoryIndex);)
 
         codeInd++;
     }
 
     ptrCode[codeInd].opcode = HALT;
     codeInd++;
+
+    // exit(0);
 
     return OK;
 }

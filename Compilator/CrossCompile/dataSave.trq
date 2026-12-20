@@ -1,0 +1,1 @@
+(B(P(f(d(main))(P(P(=(n))(P(h(n))(P(=(res))(P(=(res)(z(fib)(n)))(P(O(res))(R(0))))))))))(B(P(f(d(fib)(p(n)))(P(P(I(-(n)(1))(P(P(I(-(n)(2))(P(P(=(one))(P(=(two))(P(=(three))(P(=(one)(z(fib)(-(n)(1))))(P(=(two)(z(fib)(-(n)(2))))(P(=(three)(+(one)(two)))(R(three))))))))))(R(1)))))(R(0))))))))

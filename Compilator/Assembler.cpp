@@ -32,6 +32,9 @@
 
 typedef int StackElement_t;
 
+#define REG_NAME(s, regType) {.line = s, .size = sizeof(s) / sizeof("a"), .type = regType},
+#define REG_CMP(s, i) (strncmp(s, RegNames[i].line, RegNames[i].size) == 0)
+
 struct Comand {
     OPCODES opcode;  // 5 bites
     ARG_TYPES argType;  // 2 bites
@@ -61,6 +64,30 @@ struct AssembleContext{
     int* execBuffer;
     int* labels;
     size_t execBufferSize;
+};
+
+struct RegNameInfo {
+    const char* line;
+    size_t size;
+    REGISTERS_NAMES type;
+};
+
+const RegNameInfo RegNames[] = {
+    REG_NAME("RAX", RAX) 
+    REG_NAME("RBX", RBX)
+    REG_NAME("RCX", RCX)
+    REG_NAME("RDX", RDX)
+    REG_NAME("REX", REX)
+    REG_NAME("RFX", RFX)
+    REG_NAME("RGX", RGX)
+    REG_NAME("RHX", RHX)
+    REG_NAME("RIX", RIX)
+    REG_NAME("RJX", RJX)
+    REG_NAME("RKX", RKX)
+    REG_NAME("RLX", RLX)
+    REG_NAME("RMX", RMX)
+    REG_NAME("RNX", RNX)
+    REG_NAME("ROX", ROX)
 };
 
 const char* StartFilename = "start.txt";
@@ -1365,50 +1392,27 @@ ERROR_STATUSES GetArgumentType(const char* line, int lenExpr, ARG_TYPES* ptrArgT
 }
 
 ERROR_STATUSES RegisterNameStringToIndex(const char* line, REGISTERS_NAMES* registerName) {
-    int registerNameSize = 3;
+    for (size_t i = 0; i < sizeof(RegNames) / sizeof(RegNames[0]); i++) {
+        if (REG_CMP(line, i)) {
+            fprintf(stderr, "Found <%s>\n", RegNames[i].line);
 
-    if (strncmp(line, "RAX", registerNameSize) == 0) {
-        *registerName = RAX;
-    }
-     else if (strncmp(line, "RBX", registerNameSize) == 0) {
-        *registerName = RBX;
-    }
-     else if (strncmp(line, "RCX", registerNameSize) == 0) {
-        *registerName = RCX;
-    }
-     else if (strncmp(line, "RDX", registerNameSize) == 0) {
-        *registerName = RDX;
-    }
-     else if (strncmp(line, "REX", registerNameSize) == 0) {
-        *registerName = REX;
-    }
-     else if (strncmp(line, "RFX", registerNameSize) == 0) {
-        *registerName = RFX;
-    }
-     else if (strncmp(line, "RGX", registerNameSize) == 0) {
-        *registerName = RGX;
-    }
-     else if (strncmp(line, "RJX", registerNameSize) == 0) {
-        *registerName = RJX;
-    }
-     else {
-        return UNKNOWN_REGISTER_NAME;
+            *registerName = RegNames[i].type;
+
+            return OK;
+        }
     }
 
-    return OK;
+    return UNKNOWN_REGISTER_NAME;
 }
 
 ERROR_STATUSES IsValidRegisterNameString(const char* line, bool* res) {
     ON_DEBUG(fprintf(stderr, "(IsValidRegisterNameString): line: <%s>\n", line);)
 
-    int registerNameSize = 3;
-
-    if (strncmp(line, "RAX", registerNameSize) == 0 || strncmp(line, "RBX", registerNameSize) == 0 || 
-        strncmp(line, "RCX", registerNameSize) == 0 || strncmp(line, "RDX", registerNameSize) == 0 || 
-        strncmp(line, "REX", registerNameSize) == 0 || strncmp(line, "RFX", registerNameSize) == 0 || 
-        strncmp(line, "RGX", registerNameSize) == 0 || strncmp(line, "RJX", registerNameSize) == 0   ) {
-        *res = true;
-        return OK;    
+    for (size_t i = 0; i < sizeof(RegNames) / sizeof(RegNames[0]); i++) {
+        if (REG_CMP(line, i)) {
+            *res = true;
+            return OK;
+        }
     }
 
     *res = false;
